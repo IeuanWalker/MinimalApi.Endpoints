@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace IeuanWalker.MinimalApi.Endpoints.Tests.OpenApiDocumentTransformers;
 
@@ -102,7 +103,7 @@ public class AuthorizationPoliciesAndRequirementsOperationTransformerTests
 		operation.Description.ShouldNotBeNull();
 		operation.Description.ShouldStartWith("Original description\n\n");
 		operation.Description.ShouldContain("**Authorization Requirements:**");
-		operation.Description.ShouldContain("- User.IsInRole must be true for one of the following roles (Admin)");
+		operation.Description.ShouldContain("- User.IsInRole must be true for one of the following roles: (Admin)");
 	}
 
 	[Fact]
@@ -126,12 +127,12 @@ public class AuthorizationPoliciesAndRequirementsOperationTransformerTests
 		operation.Description.ShouldNotBeNull();
 		operation.Description.ShouldStartWith("Original description\n\n");
 		operation.Description.ShouldContain("**Authorization Requirements:**");
-		operation.Description.ShouldContain("- User.IsInRole must be true for one of the following roles (Admin|Manager)");
-		operation.Description.ShouldContain("-  Requires an authenticated user.");
+		operation.Description.ShouldContain("- User.IsInRole must be true for one of the following roles: (Admin|Manager)");
+		operation.Description.ShouldContain("- Requires an authenticated user.");
 	}
 
 	[Fact]
-	public async Task TransformAsync_WithMultiplePolicies_AddsAuthorizationPoliciesHeader()
+	public async Task TransformAsync_WithMultiplePolicies_AddsCombinedAuthorizationRequirements()
 	{
 		// Arrange
 		AuthorizationPoliciesAndRequirementsOperationTransformer transformer = new();
@@ -153,11 +154,9 @@ public class AuthorizationPoliciesAndRequirementsOperationTransformerTests
 		// Assert
 		operation.Description.ShouldNotBeNull();
 		operation.Description.ShouldStartWith("Original description\n\n");
-		operation.Description.ShouldContain("**Authorization Policies:**");
-		operation.Description.ShouldContain("- **Policy 1**");
-		operation.Description.ShouldContain("- User.IsInRole must be true for one of the following roles (Admin)");
-		operation.Description.ShouldContain("- **Policy 2**");
-		operation.Description.ShouldContain("- User.IsInRole must be true for one of the following roles (Manager)");
+		operation.Description.ShouldContain("**Authorization Requirements:**");
+		operation.Description.ShouldContain("- User.IsInRole must be true for one of the following roles: (Admin)");
+		operation.Description.ShouldContain("- User.IsInRole must be true for one of the following roles: (Manager)");
 	}
 
 	[Fact]
@@ -275,14 +274,108 @@ public class AuthorizationPoliciesAndRequirementsOperationTransformerTests
 		// Assert
 		operation.Description.ShouldNotBeNull();
 		operation.Description.ShouldStartWith("Gets user data\n\n");
-		operation.Description.ShouldContain("**Authorization Policies:**");
-		operation.Description.ShouldContain("- **Policy 1**");
-		operation.Description.ShouldContain("- User.IsInRole must be true for one of the following roles (Admin)");
-		operation.Description.ShouldContain("-  Requires an authenticated user.");
-		operation.Description.ShouldContain("- **Policy 2**");
-		operation.Description.ShouldContain("- Claim.Type=Department and Claim.Value is one of the following values (IT)");
-		operation.Description.ShouldContain("- **Policy 3**");
+		operation.Description.ShouldContain("**Authorization Requirements:**");
+		operation.Description.ShouldContain("- User.IsInRole must be true for one of the following roles: (Admin)");
+		operation.Description.ShouldContain("- Requires an authenticated user.");
+		operation.Description.ShouldContain("- Claim.Type=Department and Claim.Value is one of the following values: (IT)");
 		operation.Description.ShouldContain("- Requires a user identity with Name equal to john.doe");
+	}
+
+	[Fact]
+	public async Task TransformAsync_WithNamedPolicy_ResolvesPolicyFromProvider()
+	{
+		AuthorizationPoliciesAndRequirementsOperationTransformer transformer = new();
+		Microsoft.OpenApi.OpenApiOperation operation = new();
+		AuthorizeAttribute authorizeData = new("CanRead");
+		OpenApiOperationTransformerContext context = CreateContext(
+			[authorizeData],
+			options => options.AddPolicy("CanRead", policy => policy.RequireClaim("Permission", "Read")));
+
+		await transformer.TransformAsync(operation, context, CancellationToken.None);
+
+		operation.Description.ShouldNotBeNull();
+		operation.Description.ShouldContain("Claim.Type=Permission");
+		operation.Description.ShouldContain("Read");
+	}
+
+	[Fact]
+	public async Task TransformAsync_WithBareAuthorizeData_UsesConfiguredDefaultPolicy()
+	{
+		AuthorizationPoliciesAndRequirementsOperationTransformer transformer = new();
+		Microsoft.OpenApi.OpenApiOperation operation = new();
+		OpenApiOperationTransformerContext context = CreateContext(
+			[new AuthorizeAttribute()],
+			options => options.DefaultPolicy = new AuthorizationPolicyBuilder()
+				.RequireClaim("DefaultPolicyClaim")
+				.Build());
+
+		await transformer.TransformAsync(operation, context, CancellationToken.None);
+
+		operation.Description.ShouldNotBeNull();
+		operation.Description.ShouldContain("Claim.Type=DefaultPolicyClaim");
+	}
+
+	[Fact]
+	public async Task TransformAsync_WithoutExplicitAuthorization_UsesConfiguredFallbackPolicy()
+	{
+		AuthorizationPoliciesAndRequirementsOperationTransformer transformer = new();
+		Microsoft.OpenApi.OpenApiOperation operation = new();
+		OpenApiOperationTransformerContext context = CreateContext(
+			[],
+			options => options.FallbackPolicy = new AuthorizationPolicyBuilder()
+				.RequireClaim("FallbackPolicyClaim")
+				.Build());
+
+		await transformer.TransformAsync(operation, context, CancellationToken.None);
+
+		operation.Description.ShouldNotBeNull();
+		operation.Description.ShouldContain("Claim.Type=FallbackPolicyClaim");
+	}
+
+	[Fact]
+	public async Task TransformAsync_WithRolesAndAuthenticationSchemes_CombinesAndDocumentsBoth()
+	{
+		AuthorizationPoliciesAndRequirementsOperationTransformer transformer = new();
+		Microsoft.OpenApi.OpenApiOperation operation = new();
+		AuthorizeAttribute authorizeData = new()
+		{
+			Roles = "Admin, Manager",
+			AuthenticationSchemes = "Bearer, Cookies"
+		};
+
+		OpenApiOperationTransformerContext context = CreateContext([authorizeData]);
+
+		await transformer.TransformAsync(operation, context, CancellationToken.None);
+
+		operation.Description.ShouldNotBeNull();
+		operation.Description.ShouldContain("- Authentication schemes: `Bearer`, `Cookies`");
+		operation.Description.ShouldContain("User.IsInRole must be true for one of the following roles: (Admin|Manager)");
+	}
+
+	[Fact]
+	public async Task TransformAsync_WithAllowAnonymous_DoesNotDocumentOtherwisePresentAuthorization()
+	{
+		AuthorizationPoliciesAndRequirementsOperationTransformer transformer = new();
+		Microsoft.OpenApi.OpenApiOperation operation = new() { Description = "Public endpoint" };
+		AuthorizationPolicy policy = new AuthorizationPolicyBuilder().RequireRole("Admin").Build();
+		OpenApiOperationTransformerContext context = CreateContext([policy, new AllowAnonymousAttribute()]);
+
+		await transformer.TransformAsync(operation, context, CancellationToken.None);
+
+		operation.Description.ShouldBe("Public endpoint");
+	}
+
+	[Fact]
+	public async Task TransformAsync_WithAuthorizationRequirementData_AddsItsRequirements()
+	{
+		AuthorizationPoliciesAndRequirementsOperationTransformer transformer = new();
+		Microsoft.OpenApi.OpenApiOperation operation = new();
+		OpenApiOperationTransformerContext context = CreateContext([new TestRequirementData()]);
+
+		await transformer.TransformAsync(operation, context, CancellationToken.None);
+
+		operation.Description.ShouldNotBeNull();
+		operation.Description.ShouldContain("Custom endpoint requirement");
 	}
 
 	[Fact]
@@ -306,10 +399,21 @@ public class AuthorizationPoliciesAndRequirementsOperationTransformerTests
 		task.IsCompletedSuccessfully.ShouldBeTrue();
 	}
 
-	static OpenApiOperationTransformerContext CreateContext(IList<object> metadata)
+	static OpenApiOperationTransformerContext CreateContext(
+		IList<object> metadata,
+		Action<AuthorizationOptions>? configureAuthorization = null)
 	{
 		// Create a minimal web application for services
 		WebApplicationBuilder builder = WebApplication.CreateBuilder();
+		if (configureAuthorization is null)
+		{
+			builder.Services.AddAuthorization();
+		}
+		else
+		{
+			builder.Services.AddAuthorization(configureAuthorization);
+		}
+
 		WebApplication app = builder.Build();
 
 		// Create a test ActionDescriptor directly with the metadata
@@ -335,5 +439,15 @@ public class AuthorizationPoliciesAndRequirementsOperationTransformerTests
 		{
 			EndpointMetadata = metadata;
 		}
+	}
+
+	sealed class TestRequirementData : IAuthorizationRequirementData
+	{
+		public IEnumerable<IAuthorizationRequirement> GetRequirements() => [new TestRequirement()];
+	}
+
+	sealed class TestRequirement : IAuthorizationRequirement
+	{
+		public override string ToString() => "Custom endpoint requirement";
 	}
 }
