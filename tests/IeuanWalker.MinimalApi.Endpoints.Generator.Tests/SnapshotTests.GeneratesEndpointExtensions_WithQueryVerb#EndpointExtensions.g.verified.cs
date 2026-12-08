@@ -35,7 +35,7 @@ public static class EndpointExtensions
 				[FromServices] global::TestNamespace.SearchEndpoint endpoint,
 				CancellationToken ct) => await endpoint.Handle(request, ct))
 			.WithTags("Search")
-			.WithName("query_Search_0");
+			.WithName("query_Search_be51db3e37e02262");
 
 		global::TestNamespace.SearchEndpoint.Configure(query_Search_0);
 

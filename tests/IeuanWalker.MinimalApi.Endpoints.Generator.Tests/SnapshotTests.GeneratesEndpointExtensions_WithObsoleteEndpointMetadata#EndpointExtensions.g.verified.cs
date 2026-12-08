@@ -35,7 +35,7 @@ public static class EndpointExtensions
 				[FromServices] global::TestNamespace.GetUsersV1Endpoint endpoint,
 				CancellationToken ct) => await endpoint.Handle(request, ct))
 			.WithTags("Users")
-			.WithName("get_Users_0");
+			.WithName("get_Users_752e4da6662e952a");
 
 		global::TestNamespace.GetUsersV1Endpoint.Configure(get_Users_0);
 		get_Users_0.WithMetadata(new global::System.ObsoleteAttribute("Use GetUsersV2Endpoint"));
