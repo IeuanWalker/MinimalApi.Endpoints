@@ -46,7 +46,7 @@
 	<ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
 		<PackageReference Include="FluentValidation" Version="12.1.1" />
 		<PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
-		<PackageReference Include="Microsoft.OpenApi" Version="2.12.0" />
+		<PackageReference Include="Microsoft.OpenApi" Version="3.11.0" />
 	</ItemGroup>
 
 	<ItemGroup>
