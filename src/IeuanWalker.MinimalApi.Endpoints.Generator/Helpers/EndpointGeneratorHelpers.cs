@@ -14,7 +14,7 @@ static class EndpointGeneratorHelpers
 
 		builder.AppendLine($"RouteHandlerBuilder {variableName} = {group?.groupName ?? "app"}");
 		builder.IncreaseIndent();
-		builder.AppendLine($".{endpoint.HttpVerb.ToMap()}(\"{endpoint.RoutePattern}\", async (");
+		builder.AppendLine(endpoint.GetMapCall());
 
 		builder.IncreaseIndent();
 
@@ -59,6 +59,14 @@ static class EndpointGeneratorHelpers
 
 		// Configure the endpoint
 		builder.AppendLine($"global::{endpoint.TypeName}.Configure({variableName});");
+		if (endpoint.IsObsolete)
+		{
+			string obsoleteMetadata = endpoint.ObsoleteMessage is null
+				? $"new global::System.ObsoleteAttribute()"
+				: $"new global::System.ObsoleteAttribute(\"{endpoint.ObsoleteMessage.EscapeForStringLiteral()}\")";
+
+			builder.AppendLine($"{variableName}.WithMetadata({obsoleteMetadata});");
+		}
 		if (endpoint.ResponseIsNullable)
 		{
 			builder.AppendLine($"global::IeuanWalker.MinimalApi.Endpoints.OpenApiExtensions.WithNullableResponse({variableName});");
@@ -82,6 +90,13 @@ static class EndpointGeneratorHelpers
 		}
 
 		return $"{groupPattern!.TrimEnd('/')}/{endpointPattern.TrimStart('/')}";
+	}
+
+	static string GetMapCall(this EndpointInfo endpoint)
+	{
+		return endpoint.HttpVerb == HttpVerb.Query
+			? $".MapMethods(\"{endpoint.RoutePattern}\", [\"QUERY\"], async ("
+			: $".{endpoint.HttpVerb.ToMap()}(\"{endpoint.RoutePattern}\", async (";
 	}
 
 	static string GetBindingType(this EndpointInfo endpoint)

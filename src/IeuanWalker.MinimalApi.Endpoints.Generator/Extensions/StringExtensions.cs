@@ -37,4 +37,13 @@ static class StringExtensions
 
 		return char.ToUpper(input[0]) + input.Substring(1);
 	}
+
+	internal static string EscapeForStringLiteral(this string input)
+	{
+		return input
+			.Replace("\\", "\\\\")
+			.Replace("\"", "\\\"")
+			.Replace("\r", "\\r")
+			.Replace("\n", "\\n");
+	}
 }
