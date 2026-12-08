@@ -68,6 +68,8 @@ public sealed class EndpointInfo : TypeInfo
 		string? responseType,
 		CachableLocation location,
 		List<DiagnosticInfo> diagnostics,
+		bool isObsolete = false,
+		string? obsoleteMessage = null,
 		bool responseIsNullable = false)
 		: base(typeName, location, diagnostics)
 	{
@@ -80,6 +82,8 @@ public sealed class EndpointInfo : TypeInfo
 		RequestBindingType = requestBindingType;
 		DisableValidation = disableValidation;
 		ResponseType = responseType;
+		IsObsolete = isObsolete;
+		ObsoleteMessage = obsoleteMessage;
 		ResponseIsNullable = responseIsNullable;
 	}
 
@@ -91,6 +95,8 @@ public sealed class EndpointInfo : TypeInfo
 	public string? RequestType { get; }
 	public (RequestBindingTypeEnum requestType, string? name)? RequestBindingType { get; }
 	public string? ResponseType { get; }
+	public bool IsObsolete { get; }
+	public string? ObsoleteMessage { get; }
 	public bool ResponseIsNullable { get; }
 	public bool DisableValidation { get; }
 }

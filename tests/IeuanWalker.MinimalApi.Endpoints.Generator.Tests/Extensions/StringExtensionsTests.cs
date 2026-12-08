@@ -72,4 +72,18 @@ public class StringExtensionsTests
 		// Assert
 		result.ShouldBe(expected);
 	}
+
+	[Theory]
+	[InlineData("normal text", "normal text")]
+	[InlineData("quote \" here", "quote \\\" here")]
+	[InlineData("backslash \\ here", "backslash \\\\ here")]
+	[InlineData("line1\r\nline2", "line1\\r\\nline2")]
+	public void EscapeForStringLiteral_EscapesSpecialCharacters(string input, string expected)
+	{
+		// Act
+		string result = input.EscapeForStringLiteral();
+
+		// Assert
+		result.ShouldBe(expected);
+	}
 }

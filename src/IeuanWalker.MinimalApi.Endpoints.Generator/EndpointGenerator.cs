@@ -188,6 +188,8 @@ public class EndpointGenerator : IIncrementalGenerator
 			}
 		}
 
+		(bool isObsolete, string? obsoleteMessage) = GetObsoleteMetadata(typeSymbol);
+
 		return new EndpointInfo(
 			typeName,
 			verbAndPattern.Value.verb,
@@ -201,7 +203,27 @@ public class EndpointGenerator : IIncrementalGenerator
 			responseTypeName,
 			location,
 			diagnostics,
+			isObsolete,
+			obsoleteMessage,
 			responseIsNullable);
+	}
+
+	static (bool isObsolete, string? message) GetObsoleteMetadata(INamedTypeSymbol typeSymbol)
+	{
+		AttributeData? obsoleteAttribute = typeSymbol
+			.GetAttributes()
+			.FirstOrDefault(attribute => attribute.AttributeClass?.ToDisplayString() == typeof(ObsoleteAttribute).FullName);
+
+		if (obsoleteAttribute is null)
+		{
+			return (false, null);
+		}
+
+		string? message = obsoleteAttribute.ConstructorArguments.Length > 0
+			? obsoleteAttribute.ConstructorArguments[0].Value as string
+			: null;
+
+		return (true, message);
 	}
 
 	static bool IsNullableResponse(ITypeSymbol responseType)
