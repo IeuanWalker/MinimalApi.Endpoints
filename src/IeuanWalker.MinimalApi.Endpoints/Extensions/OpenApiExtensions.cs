@@ -218,7 +218,7 @@ public static class OpenApiExtensions
 		/// <param name="contentType">The primary content type for the response.</param>
 		/// <param name="additionalContentTypes">Additional content types for the response.</param>
 		/// <returns>The same <see cref="RouteHandlerBuilder"/> instance for chaining.</returns>
-		public RouteHandlerBuilder WithResponse(int statusCode, string description, string? contentType = null, params string[] additionalContentTypes)
+		public RouteHandlerBuilder WithResponse(int statusCode, string? description = null, string? contentType = null, params string[] additionalContentTypes)
 		{
 			source.WithResponse(null, statusCode, description, contentType, additionalContentTypes);
 
@@ -234,14 +234,14 @@ public static class OpenApiExtensions
 		/// <param name="contentType">The primary content type for the response. Defaults to <c>application/json</c> when a response type is specified.</param>
 		/// <param name="additionalContentTypes">Additional content types for the response.</param>
 		/// <returns>The same <see cref="RouteHandlerBuilder"/> instance for chaining.</returns>
-		public RouteHandlerBuilder WithResponse<T>(int statusCode, string description, string? contentType = null, params string[] additionalContentTypes)
+		public RouteHandlerBuilder WithResponse<T>(int statusCode, string? description = null, string? contentType = null, params string[] additionalContentTypes)
 		{
 			source.WithResponse(typeof(T), statusCode, description, contentType, additionalContentTypes);
 
 			return source;
 		}
 
-		RouteHandlerBuilder WithResponse(Type? responseType, int statusCode, string description, string? contentType = null, params string[] additionalContentTypes)
+		RouteHandlerBuilder WithResponse(Type? responseType, int statusCode, string? description = null, string? contentType = null, params string[] additionalContentTypes)
 		{
 			if (responseType is not null && string.IsNullOrEmpty(contentType))
 			{
@@ -267,7 +267,10 @@ public static class OpenApiExtensions
 				if (operation.Responses is not null)
 				{
 					IOpenApiResponse? response = operation.Responses[statusCode.ToString()];
-					response?.Description = description;
+					if (description is not null)
+					{
+						response?.Description = description;
+					}
 				}
 
 				return Task.CompletedTask;
