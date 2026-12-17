@@ -267,7 +267,10 @@ public static class OpenApiExtensions
 				if (operation.Responses is not null)
 				{
 					IOpenApiResponse? response = operation.Responses[statusCode.ToString()];
-					response?.Description = description;
+					if (description is not null)
+					{
+						response?.Description = description;
+					}
 				}
 
 				return Task.CompletedTask;
