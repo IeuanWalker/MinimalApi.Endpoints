@@ -234,7 +234,7 @@ public static class OpenApiExtensions
 		/// <param name="contentType">The primary content type for the response. Defaults to <c>application/json</c> when a response type is specified.</param>
 		/// <param name="additionalContentTypes">Additional content types for the response.</param>
 		/// <returns>The same <see cref="RouteHandlerBuilder"/> instance for chaining.</returns>
-		public RouteHandlerBuilder WithResponse<T>(int statusCode, string description, string? contentType = null, params string[] additionalContentTypes)
+		public RouteHandlerBuilder WithResponse<T>(int statusCode, string? description = null, string? contentType = null, params string[] additionalContentTypes)
 		{
 			source.WithResponse(typeof(T), statusCode, description, contentType, additionalContentTypes);
 
