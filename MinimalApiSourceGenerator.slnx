@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/example/">
     <Project Path="example/ExampleApi/ExampleApi.csproj" />
+    <Project Path="example/Shared/Shared.csproj" Id="551cbe14-466b-4bf9-b2bd-d55343017d10" />
   </Folder>
   <Folder Name="/scr/">
     <Project Path="src/IeuanWalker.MinimalApi.Endpoints.Generator/IeuanWalker.MinimalApi.Endpoints.Generator.csproj" />
