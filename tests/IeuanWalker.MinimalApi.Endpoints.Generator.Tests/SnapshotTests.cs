@@ -637,6 +637,76 @@ public class SnapshotTests
 	}
 
 	[Fact]
+	public Task GeneratesEndpointExtensions_WithQueryVerb()
+	{
+		// Arrange
+		const string source =
+			/* language=C#-test */
+			//lang=csharp
+			"""
+			using IeuanWalker.MinimalApi.Endpoints;
+			using Microsoft.AspNetCore.Http.HttpResults;
+
+			namespace TestNamespace;
+
+			public class SearchEndpoint : IEndpoint<SearchRequest, Ok<SearchResponse>>
+			{
+				public static void Configure(RouteHandlerBuilder builder)
+				{
+					builder.Query("/search");
+				}
+
+				public Task<Ok<SearchResponse>> Handle(SearchRequest request, CancellationToken ct)
+				{
+					return Task.FromResult(TypedResults.Ok(new SearchResponse(1)));
+				}
+			}
+
+			public record SearchRequest(string Query);
+			public record SearchResponse(int Total);
+			""";
+
+		// Act & Assert
+		return TestHelper.Verify(source);
+	}
+
+	[Fact]
+	public Task GeneratesEndpointExtensions_WithObsoleteEndpointMetadata()
+	{
+		// Arrange
+		const string source =
+			/* language=C#-test */
+			//lang=csharp
+			"""
+			using System;
+			using IeuanWalker.MinimalApi.Endpoints;
+			using Microsoft.AspNetCore.Http.HttpResults;
+
+			namespace TestNamespace;
+
+			[Obsolete("Use GetUsersV2Endpoint")]
+			public class GetUsersV1Endpoint : IEndpoint<GetUsersRequest, Ok<GetUsersResponse>>
+			{
+				public static void Configure(RouteHandlerBuilder builder)
+				{
+					builder.Get("/api/v1/users");
+				}
+
+				public Task<Ok<GetUsersResponse>> Handle(GetUsersRequest request, CancellationToken ct)
+				{
+					return Task.FromResult(TypedResults.Ok(new GetUsersResponse()));
+				}
+			}
+
+			public record GetUsersRequest();
+			public record GetUsersResponse();
+			""";
+
+		// Act & Assert
+		return TestHelper.Verify(source);
+	}
+
+	[Fact]
 	public Task GeneratesEndpointExtensions_WithResultsUnionResponse()
 	{
 		// Arrange

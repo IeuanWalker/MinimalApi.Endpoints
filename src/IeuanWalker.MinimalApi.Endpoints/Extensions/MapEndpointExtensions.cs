@@ -55,5 +55,14 @@ public static class MapEndpointExtensions
 		{
 			return source;
 		}
+
+		/// <summary>
+		/// Marks the endpoint as handling HTTP QUERY requests, optionally specifying a route pattern.
+		/// </summary>
+		/// <returns>The same <see cref="RouteHandlerBuilder"/> instance for chaining.</returns>
+		public RouteHandlerBuilder Query([StringSyntax("Route")] string? pattern = null)
+		{
+			return source;
+		}
 	}
 }

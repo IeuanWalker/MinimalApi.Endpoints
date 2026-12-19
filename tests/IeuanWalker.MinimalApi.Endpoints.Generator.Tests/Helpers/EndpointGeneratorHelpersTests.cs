@@ -770,6 +770,73 @@ public class EndpointGeneratorHelpersTests
 		result.ShouldBe(expected);
 	}
 
+	[Fact]
+	public void ToEndpoint_WithQueryVerb_UsesMapMethodsWithQueryToken()
+	{
+		// Arrange
+		using IndentedTextBuilder builder = new();
+		EndpointInfo endpoint = CreateEndpointInfo(
+			httpVerb: HttpVerb.Query,
+			routePattern: "/search",
+			typeName: "SearchEndpoint",
+			requestType: "SearchRequest");
+
+		const string expected = """
+			// QUERY: /search
+			RouteHandlerBuilder query_Search_22 = app
+				.MapMethods("/search", ["QUERY"], async (
+					global::SearchRequest request,
+					[FromServices] global::SearchEndpoint endpoint,
+					CancellationToken ct) => await endpoint.Handle(request, ct))
+				.WithTags("Search")
+				.WithName("query_Search_feb21d616f2806f4");
+
+			global::SearchEndpoint.Configure(query_Search_22);
+
+			""";
+
+		// Act
+		builder.ToEndpoint(endpoint, 22, [], null);
+
+		// Assert
+		string result = builder.ToString();
+		result.ShouldBe(expected);
+	}
+
+	[Fact]
+	public void ToEndpoint_WithObsoleteMetadata_AddsObsoleteAttributeMetadata()
+	{
+		// Arrange
+		using IndentedTextBuilder builder = new();
+		EndpointInfo endpoint = CreateEndpointInfo(
+			httpVerb: HttpVerb.Get,
+			routePattern: "/legacy",
+			typeName: "LegacyEndpoint",
+			isObsolete: true,
+			obsoleteMessage: "Use /v2/legacy instead");
+
+		const string expected = """
+			// GET: /legacy
+			RouteHandlerBuilder get_Legacy_23 = app
+				.MapGet("/legacy", async (
+					[FromServices] global::LegacyEndpoint endpoint,
+					CancellationToken ct) => await endpoint.Handle(ct))
+				.WithTags("Legacy")
+				.WithName("get_Legacy_95fb8512c3657d6c");
+
+			global::LegacyEndpoint.Configure(get_Legacy_23);
+			get_Legacy_23.WithMetadata(new global::System.ObsoleteAttribute("Use /v2/legacy instead"));
+
+			""";
+
+		// Act
+		builder.ToEndpoint(endpoint, 23, [], null);
+
+		// Assert
+		string result = builder.ToString();
+		result.ShouldBe(expected);
+	}
+
 	#endregion
 
 	#region Helper Methods
@@ -784,7 +851,9 @@ public class EndpointGeneratorHelpersTests
 		string? requestType = null,
 		(RequestBindingTypeEnum requestType, string? name)? requestBindingType = null,
 		bool disableValidation = false,
-		string? responseType = null)
+		string? responseType = null,
+		bool isObsolete = false,
+		string? obsoleteMessage = null)
 	{
 		return new EndpointInfo(
 			typeName,
@@ -798,7 +867,9 @@ public class EndpointGeneratorHelpersTests
 			disableValidation,
 			responseType,
 			CachableLocation.FromLocation(Location.None),
-			[]);
+			[],
+			isObsolete,
+			obsoleteMessage);
 	}
 
 	static EndpointGroupInfo CreateEndpointGroupInfo(

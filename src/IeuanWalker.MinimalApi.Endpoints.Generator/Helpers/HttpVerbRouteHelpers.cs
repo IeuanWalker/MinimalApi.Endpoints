@@ -32,8 +32,8 @@ static class HttpVerbRouteHelpers
 			return null;
 		}
 
-		// Look for HTTP verb extension method calls (Get, Post, Put, Patch, Delete)
-		string[] httpVerbMethods = ["Get", "Post", "Put", "Patch", "Delete"];
+		// Look for HTTP verb extension method calls (Get, Post, Put, Patch, Delete, Query)
+		string[] httpVerbMethods = ["Get", "Post", "Put", "Patch", "Delete", "Query"];
 		IEnumerable<InvocationExpressionSyntax> httpVerbCalls = configureMethod.DescendantNodes()
 			.OfType<InvocationExpressionSyntax>()
 			.Where(invocation => invocation.Expression is MemberAccessExpressionSyntax memberAccess && httpVerbMethods.Contains(memberAccess.Name.Identifier.ValueText));
@@ -139,6 +139,7 @@ static class HttpVerbRouteHelpers
 			HttpVerb.Put => "MapPut",
 			HttpVerb.Patch => "MapPatch",
 			HttpVerb.Delete => "MapDelete",
+			HttpVerb.Query => "MapMethods",
 			_ => throw new ArgumentOutOfRangeException(nameof(verb), verb, null)
 		};
 	}
@@ -150,6 +151,7 @@ static class HttpVerbRouteHelpers
 		"put" => HttpVerb.Put,
 		"patch" => HttpVerb.Patch,
 		"delete" => HttpVerb.Delete,
+		"query" => HttpVerb.Query,
 		_ => null
 	};
 }
@@ -160,5 +162,6 @@ public enum HttpVerb
 	Post,
 	Put,
 	Patch,
-	Delete
+	Delete,
+	Query
 }

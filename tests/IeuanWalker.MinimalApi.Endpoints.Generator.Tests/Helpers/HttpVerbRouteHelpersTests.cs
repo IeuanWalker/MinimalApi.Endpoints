@@ -15,6 +15,7 @@ public class HttpVerbRouteHelpersTests
 	[InlineData(HttpVerb.Put, "/users/{id}")]
 	[InlineData(HttpVerb.Patch, "/users/{id}")]
 	[InlineData(HttpVerb.Delete, "/users/{id}")]
+	[InlineData(HttpVerb.Query, "/users/search")]
 	public void GetVerbAndPattern_WithValidVerb_ReturnsExpectedVerbAndPattern(HttpVerb expectedVerb, string expectedPattern)
 	{
 		// Arrange
@@ -363,6 +364,7 @@ public class HttpVerbRouteHelpersTests
 	[InlineData(HttpVerb.Put, "MapPut")]
 	[InlineData(HttpVerb.Patch, "MapPatch")]
 	[InlineData(HttpVerb.Delete, "MapDelete")]
+	[InlineData(HttpVerb.Query, "MapMethods")]
 	public void ToMap_WithValidHttpVerb_ReturnsCorrectMapMethod(HttpVerb verb, string expectedMapMethod)
 	{
 		// Act
