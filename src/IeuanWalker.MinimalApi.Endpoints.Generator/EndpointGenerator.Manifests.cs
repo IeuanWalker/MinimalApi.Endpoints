@@ -10,8 +10,14 @@ namespace IeuanWalker.MinimalApi.Endpoints.Generator;
 public partial class EndpointGenerator
 {
 	const string manifestName = "IeuanWalker.MinimalApi.Endpoints.EndpointManifestAttribute";
+	const string includeName = "IeuanWalker.MinimalApi.Endpoints.IncludeEndpointsFromAttribute";
 	// Bump this when older readers can no longer interpret the emitted attributes correctly.
 	const int manifestVersion = 1;
+
+	static readonly DiagnosticDescriptor missingManifest = new(
+		"MINAPI016", "Included assembly has no endpoint manifest",
+		"Cannot include endpoints from '{0}'. Select a type from a referenced assembly built with the endpoint generator and a public endpoint.",
+		"Endpoint discovery", DiagnosticSeverity.Error, true);
 
 	static readonly DiagnosticDescriptor missingGroup = new(
 		"MINAPI011", "Missing endpoint group metadata",
@@ -157,6 +163,37 @@ public partial class EndpointGenerator
 		}
 	}
 
+	// Only attributes on the host can opt in. A feature cannot enable its own dependencies.
+	static Dictionary<IAssemblySymbol, CachableLocation> GetIncludedAssemblies(Compilation compilation, CancellationToken ct)
+	{
+		Dictionary<IAssemblySymbol, CachableLocation> included = new(SymbolEqualityComparer.Default);
+		INamedTypeSymbol? generic = compilation.GetTypeByMetadataName(includeName + "`1");
+		INamedTypeSymbol? nonGeneric = compilation.GetTypeByMetadataName(includeName);
+		foreach (AttributeData attribute in compilation.Assembly.GetAttributes())
+		{
+			INamedTypeSymbol? marker = null;
+			if (attribute.AttributeClass is not { } type)
+			{
+				continue;
+			}
+			if (SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, generic))
+			{
+				marker = type.TypeArguments[0] as INamedTypeSymbol;
+			}
+			else if (SymbolEqualityComparer.Default.Equals(type, nonGeneric) && attribute.ConstructorArguments.Length == 1)
+			{
+				marker = attribute.ConstructorArguments[0].Value as INamedTypeSymbol;
+			}
+
+			if (marker?.ContainingAssembly is { } assembly && !included.ContainsKey(assembly))
+			{
+				Location? location = attribute.ApplicationSyntaxReference?.GetSyntax(ct).GetLocation();
+				included.Add(assembly, location is null ? default : CachableLocation.FromLocation(location));
+			}
+		}
+		return included;
+	}
+
 	static ImmutableArray<TypeInfo?> ReadManifests(Compilation compilation, CancellationToken ct)
 	{
 		INamedTypeSymbol? manifest = compilation.GetTypeByMetadataName(manifestName);
@@ -168,12 +205,14 @@ public partial class EndpointGenerator
 		// Assembly attributes work for both in-memory project references and compiled DLLs.
 		// Reading them avoids walking every namespace and type in each referenced assembly.
 		ImmutableArray<TypeInfo?>.Builder result = ImmutableArray.CreateBuilder<TypeInfo?>();
+		Dictionary<IAssemblySymbol, CachableLocation> pendingIncludes = GetIncludedAssemblies(compilation, ct);
 		HashSet<ISymbol> seen = new(SymbolEqualityComparer.Default);
 		HashSet<ISymbol> markedModels = new(SymbolEqualityComparer.Default);
 		Dictionary<string, INamedTypeSymbol?> resolvedTypes = new(StringComparer.Ordinal);
 		foreach (IAssemblySymbol assembly in compilation.SourceModule.ReferencedAssemblySymbols.OrderBy(a => a.Identity.ToString(), StringComparer.Ordinal))
 		{
 			ct.ThrowIfCancellationRequested();
+			bool includeEndpoints = pendingIncludes.ContainsKey(assembly);
 			foreach (AttributeData entry in assembly.GetAttributes())
 			{
 				if (!SymbolEqualityComparer.Default.Equals(entry.AttributeClass, manifest) ||
@@ -184,8 +223,17 @@ public partial class EndpointGenerator
 					continue;
 				}
 
+				// Groups, validators and validation markers remain available across all references.
+				// Filter routes before resolving their types to avoid collisions from excluded endpoints.
+				bool isEndpoint = entry.NamedArguments.Any(a => a.Key == "Verb");
+				if (isEndpoint && !includeEndpoints)
+				{
+					continue;
+				}
+
 				if (version != manifestVersion)
 				{
+					pendingIncludes.Remove(assembly);
 					// Report the incompatibility once per assembly and skip its remaining entries.
 					result.Add(new TypeInfo(assembly.Name, default, [new DiagnosticInfo(
 						unsupportedManifest.Id, unsupportedManifest.Title.ToString(), unsupportedManifest.MessageFormat.ToString(),
@@ -204,13 +252,27 @@ public partial class EndpointGenerator
 					continue;
 				}
 
-				if (symbol is INamedTypeSymbol type && SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, assembly) &&
-					type.TypeKind != TypeKind.Error && !type.IsAbstract && IsPublic(type) && seen.Add(type) &&
-					CanReference(type) && ReadEntry(compilation, type, entry, CanReference) is { } info)
+				if (symbol is not INamedTypeSymbol type || !SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, assembly) ||
+					type.TypeKind == TypeKind.Error || type.IsAbstract || !IsPublic(type) || !seen.Add(type))
+				{
+					continue;
+				}
+
+				if (isEndpoint)
+				{
+					pendingIncludes.Remove(assembly);
+				}
+				if (CanReference(type) && ReadEntry(compilation, type, entry, CanReference) is { } info)
 				{
 					result.Add(info);
 				}
 			}
+		}
+		foreach (KeyValuePair<IAssemblySymbol, CachableLocation> missing in pendingIncludes)
+		{
+			result.Add(new TypeInfo(missing.Key.Name, missing.Value, [new DiagnosticInfo(
+				missingManifest.Id, missingManifest.Title.ToString(), missingManifest.MessageFormat.ToString(),
+				missingManifest.Category, missingManifest.DefaultSeverity, missing.Value, missing.Key.Name)]));
 		}
 		return result.ToImmutable();
 

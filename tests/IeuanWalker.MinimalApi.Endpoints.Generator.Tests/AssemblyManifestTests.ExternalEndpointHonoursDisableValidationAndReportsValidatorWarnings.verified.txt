@@ -14,7 +14,7 @@
       }
     },
     {
-      Location: : (7,0)-(7,85),
+      Location: : (8,0)-(8,85),
       Message: The abstract validator Local.Unregistered, is used for the request model Contracts.Request. This validator isn't automatically registered and validation will not be applied to the endpoint. Please inherit from Validator and not AbstractValidator.,
       Severity: Warning,
       WarningLevel: 1,

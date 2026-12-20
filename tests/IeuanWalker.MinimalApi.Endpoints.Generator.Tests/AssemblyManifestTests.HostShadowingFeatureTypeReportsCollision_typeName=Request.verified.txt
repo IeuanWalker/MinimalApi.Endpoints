@@ -1,7 +1,7 @@
 ﻿{
   Diagnostics: [
     {
-      Location: : (6,34)-(6,41),
+      Location: : (7,34)-(7,41),
       Message: Type 'Contracts.Request' is defined in multiple assemblies: Feature, Host. Rename the type or change its namespace so generated endpoint registrations can reference it unambiguously.,
       Severity: Error,
       Descriptor: {

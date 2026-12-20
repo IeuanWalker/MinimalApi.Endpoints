@@ -1,7 +1,7 @@
 ﻿{
   Diagnostics: [
     {
-      Location: : (7,0)-(14,1),
+      Location: : (8,0)-(15,1),
       Message: Group 'Contracts.BookingGroup' used by 'Bookings.Create' is unavailable. Make the group public and build its project with the endpoint generator.,
       Severity: Error,
       Descriptor: {

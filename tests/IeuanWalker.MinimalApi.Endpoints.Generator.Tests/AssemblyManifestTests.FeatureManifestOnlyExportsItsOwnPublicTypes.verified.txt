@@ -1,7 +1,7 @@
 ﻿{
   Diagnostics: [
     {
-      Location: : (15,0)-(19,1),
+      Location: : (16,0)-(20,1),
       Message: The host cannot register endpoint 'Bookings.Secret' because it is not publicly accessible. Make the endpoint and any containing types public.,
       Severity: Warning,
       WarningLevel: 1,
