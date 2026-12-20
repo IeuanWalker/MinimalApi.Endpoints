@@ -73,15 +73,19 @@ public partial class EndpointGenerator : IIncrementalGenerator
 		context.RegisterSourceOutput(exports.Combine(internalValidatorModels),
 			static (spc, input) => WriteManifest(spc, input.Left, input.Right));
 
-		IncrementalValueProvider<ImmutableArray<TypeInfo?>> types = local.Select(static (item, _) => item.Info).Collect();
+		IncrementalValueProvider<ImmutableArray<TypeInfo?>> types = local.Select(static (item, _) => item.Info).Collect()
+			.WithComparer(TypeInfoSequenceComparer.Instance);
 		// A referenced project can change without any local syntax changing. Read its manifest
 		// from the assembly symbols Roslyn supplies with each compilation snapshot.
-		IncrementalValueProvider<ImmutableArray<TypeInfo?>> references = context.CompilationProvider.Select(static (c, ct) =>
-			IsLibrary(c) ? ImmutableArray<TypeInfo?>.Empty : ReadManifests(c, ct));
+		// Reading the same manifests creates fresh objects. Only changes to their values
+		// should invalidate registration when the host compilation changes.
+		IncrementalValueProvider<ImmutableArray<TypeInfo?>> references = context.CompilationProvider
+			.Select(static (c, ct) => IsLibrary(c) ? ImmutableArray<TypeInfo?>.Empty : ReadManifests(c, ct))
+			.WithComparer(TypeInfoSequenceComparer.Instance);
 		IncrementalValueProvider<(string Name, bool IsLibrary)> target = context.CompilationProvider.Select(static (c, _) =>
 			(Name: c.Assembly.Name.Trim(), IsLibrary: IsLibrary(c)));
 
-		context.RegisterSourceOutput(types.Combine(references).Combine(target), static (spc, input) =>
+		context.RegisterSourceOutput(types.Combine(references).Combine(target).WithTrackingName("EndpointRegistration"), static (spc, input) =>
 		{
 			((ImmutableArray<TypeInfo?> localTypes, ImmutableArray<TypeInfo?> imported), (string? assemblyName, bool isLibrary)) = input;
 			// Resolve groups and validators after merging, since each may live in a different project.

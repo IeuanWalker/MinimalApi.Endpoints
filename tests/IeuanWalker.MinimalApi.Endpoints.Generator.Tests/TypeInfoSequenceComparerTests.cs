@@ -1,0 +1,54 @@
+using System.Collections.Immutable;
+using IeuanWalker.MinimalApi.Endpoints.Generator.Helpers;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Text;
+
+namespace IeuanWalker.MinimalApi.Endpoints.Generator.Tests;
+
+public class TypeInfoSequenceComparerTests
+{
+	static readonly TypeInfoSequenceComparer comparer = TypeInfoSequenceComparer.Instance;
+
+	[Fact]
+	public void IndependentlyAllocatedMetadataAndDiagnosticsCompareByValue()
+	{
+		ImmutableArray<TypeInfo?> first = Metadata();
+		ImmutableArray<TypeInfo?> second = Metadata();
+
+		comparer.Equals(first, second).ShouldBeTrue();
+		comparer.GetHashCode(first).ShouldBe(comparer.GetHashCode(second));
+		comparer.Equals(first, [.. second.Reverse()]).ShouldBeFalse();
+		comparer.Equals(first, second.RemoveAt(0)).ShouldBeFalse();
+	}
+
+	[Fact]
+	public void ChangesToRegistrationOrDiagnosticInputsInvalidateTheSequence()
+	{
+		ImmutableArray<TypeInfo?> original = Metadata();
+		comparer.Equals(original, Metadata(bindingName: "other")).ShouldBeFalse();
+		comparer.Equals(original, Metadata(nullable: false)).ShouldBeFalse();
+		comparer.Equals(original, Metadata(hasInternalValidator: true)).ShouldBeFalse();
+		comparer.Equals(original, Metadata(groupTags: "other")).ShouldBeFalse();
+		comparer.Equals(original, Metadata(assembly: "Other")).ShouldBeFalse();
+		comparer.Equals(original, Metadata(abstractModel: "Other")).ShouldBeFalse();
+		comparer.Equals(original, Metadata(version: 3)).ShouldBeFalse();
+		comparer.Equals(original, Metadata(path: "Other.cs")).ShouldBeFalse();
+	}
+
+	static ImmutableArray<TypeInfo?> Metadata(string bindingName = "id", bool nullable = true,
+		bool hasInternalValidator = false, string groupTags = "Tags", string assembly = "Feature",
+		string abstractModel = "Model", int version = 2, string path = "Host.cs")
+	{
+		CachableLocation location = CachableLocation.FromLocation(Location.Create(path, default, new LinePositionSpan()));
+		return [
+			new EndpointInfo("Endpoint", HttpVerb.Get, "/get", "Get", "Tags", "Group", "Model",
+				(RequestBindingTypeEnum.FromQuery, bindingName), false, "Response", default, [], nullable)
+				{ HasInternalValidator = hasInternalValidator },
+			new EndpointGroupInfo("Group", "/group", "GroupName", groupTags, default, []),
+			new ValidatorInfo("Validator", "Model", assembly, default, []),
+			new AbstractValidatorInfo("AbstractValidator", abstractModel, default, []),
+			new TypeInfo("Feature", default, [new DiagnosticInfo("MINAPI012", "Version", "{0} {1}",
+				"Endpoint discovery", DiagnosticSeverity.Error, location, "Feature", version)])
+		];
+	}
+}
