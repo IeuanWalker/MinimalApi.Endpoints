@@ -406,6 +406,32 @@ public class AssemblyManifestTests
 	}
 
 	[Fact]
+	public Task PrimitiveRequestsAndValidatorsCompileAcrossAssemblies()
+	{
+		MetadataReference featureLibrary = CompileLibrary("Feature", """
+			namespace Feature;
+			public class Save : IEndpointWithoutResponse<string>
+			{
+				public static void Configure(RouteHandlerBuilder builder) => builder.Post("/save").RequestFromBody();
+				public Task Handle(string request, CancellationToken ct) => Task.CompletedTask;
+			}
+			public class BytesValidator : Validator<byte[]> { }
+			public class NumberValidator : Validator<int> { }
+			""");
+
+		var host = Generate("Host", """
+			internal class TextValidator : Validator<string> { }
+			internal class Upload : IEndpointWithoutResponse<byte[]>
+			{
+				public static void Configure(RouteHandlerBuilder builder) => builder.Post("/upload").RequestFromBody();
+				public Task Handle(byte[] request, CancellationToken ct) => Task.CompletedTask;
+			}
+			""", featureLibrary);
+
+		return Verify(host.Driver);
+	}
+
+	[Fact]
 	public Task ReferencedEndpointsWithIdenticallyNamedResponseTypesBothMap()
 	{
 		static MetadataReference Feature(string name) => CompileLibrary(name, $$"""

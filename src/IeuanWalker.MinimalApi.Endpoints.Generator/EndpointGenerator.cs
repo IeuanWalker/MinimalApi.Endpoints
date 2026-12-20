@@ -57,6 +57,13 @@ public partial class EndpointGenerator : IIncrementalGenerator
 	const string fullIEndpointWithoutResponse = "IeuanWalker.MinimalApi.Endpoints.IEndpointWithoutResponse`1";
 	const string fullAbstractValidator = "FluentValidation.AbstractValidator`1";
 
+	// Registration writers add global:: themselves. Use the same CLR names for
+	// request binding and validator matching, including aliases such as string and int.
+	static readonly SymbolDisplayFormat modelTypeFormat = SymbolDisplayFormat.FullyQualifiedFormat
+		.WithGlobalNamespaceStyle(SymbolDisplayGlobalNamespaceStyle.Omitted)
+		.WithMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers |
+			SymbolDisplayMiscellaneousOptions.ExpandNullable | SymbolDisplayMiscellaneousOptions.ExpandValueTuple);
+
 	public void Initialize(IncrementalGeneratorInitializationContext context)
 	{
 		IncrementalValuesProvider<(TypeInfo? Info, bool Export)> local = context.SyntaxProvider
@@ -187,7 +194,7 @@ public partial class EndpointGenerator : IIncrementalGenerator
 			typeDeclaration.GetWithName(),
 			typeDeclaration.GetTags(),
 			typeDeclaration.GetGroup(endpointGroupSymbol, semanticModel, diagnostics),
-			request?.ToDisplayString(),
+			request?.ToDisplayString(modelTypeFormat),
 			typeDeclaration.GetRequestTypeAndName(diagnostics),
 			typeDeclaration.DontValidate(),
 			response?.ToDisplayString(),

@@ -57,7 +57,7 @@ public partial class EndpointGenerator
 				return null;
 			}
 
-			return new ValidatorInfo(type.ToDisplayString(), model.ToDisplayString(), type.ContainingAssembly.Name, location, [])
+			return new ValidatorInfo(type.ToDisplayString(), model.ToDisplayString(modelTypeFormat), type.ContainingAssembly.Name, location, [])
 			{
 				ManifestModel = !IsPublic(type) && IsPublicModel(model)
 					? model.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
@@ -74,7 +74,7 @@ public partial class EndpointGenerator
 				return null;
 			}
 
-			return new AbstractValidatorInfo(type.ToDisplayString(), request.ToDisplayString(), location, []);
+			return new AbstractValidatorInfo(type.ToDisplayString(), request.ToDisplayString(modelTypeFormat), location, []);
 		}
 		return null;
 	}
@@ -199,7 +199,7 @@ public partial class EndpointGenerator
 				{
 					if (markedModels.Add(symbol) && CanReference(symbol))
 					{
-						result.Add(new InternalValidatorModelInfo(symbol.ToDisplayString()));
+						result.Add(new InternalValidatorModelInfo(symbol.ToDisplayString(modelTypeFormat)));
 					}
 					continue;
 				}
@@ -322,7 +322,7 @@ public partial class EndpointGenerator
 		}
 
 		return new EndpointInfo(name, method, pattern, Text("WithName"), Text("WithTags"),
-			group?.ToDisplayString(), request?.ToDisplayString(), binding,
+			group?.ToDisplayString(), request?.ToDisplayString(modelTypeFormat), binding,
 			Value("DisableValidation") is true, response?.ToDisplayString(), default, [], Value("ResponseIsNullable") is true);
 	}
 }
