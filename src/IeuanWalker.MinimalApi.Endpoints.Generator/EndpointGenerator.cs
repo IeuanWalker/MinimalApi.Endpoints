@@ -68,8 +68,9 @@ public partial class EndpointGenerator : IIncrementalGenerator
 		IncrementalValueProvider<ImmutableArray<TypeInfo>> exports = local.Where(static item => item.Export)
 			.Select(static (item, _) => item.Info!).Collect();
 		// Record the affected request models without exposing internal validator types.
-		IncrementalValueProvider<ImmutableArray<string>> internalValidatorModels = local.Where(static item => !item.Export && item.Info is ValidatorInfo)
-			.Select(static (item, _) => ((ValidatorInfo)item.Info!).ValidatedTypeName).Collect();
+		IncrementalValueProvider<ImmutableArray<string>> internalValidatorModels = local
+			.Where(static item => !item.Export && item.Info is ValidatorInfo { ManifestModel: not null })
+			.Select(static (item, _) => ((ValidatorInfo)item.Info!).ManifestModel!).Collect();
 		context.RegisterSourceOutput(exports.Combine(internalValidatorModels),
 			static (spc, input) => WriteManifest(spc, input.Left, input.Right));
 
@@ -287,10 +288,13 @@ public partial class EndpointGenerator : IIncrementalGenerator
 			}
 		}
 
-		// A host can supply its own validator, so check after resolving all references.
-		foreach (EndpointInfo endpoint in allEndpoints.Where(e => e.HasInternalValidator && !e.DisableValidation && e.RequestType is not null))
+		// The validator, model and endpoint can each come from a different assembly.
+		// A matching validator anywhere in the host's registrations satisfies the requirement.
+		HashSet<string> missingValidators = new(typeInfos.OfType<InternalValidatorModelInfo>().Select(m => m.TypeName), StringComparer.Ordinal);
+		missingValidators.ExceptWith(allValidators.Select(v => v.ValidatedTypeName));
+		foreach (EndpointInfo endpoint in allEndpoints)
 		{
-			if (!allValidators.Any(v => v.ValidatedTypeName == endpoint.RequestType))
+			if (!endpoint.DisableValidation && endpoint.RequestType is not null && missingValidators.Contains(endpoint.RequestType))
 			{
 				context.ReportDiagnostic(Diagnostic.Create(missingExportedValidator, endpoint.Location.ToLocation(), endpoint.TypeName, endpoint.RequestType));
 			}

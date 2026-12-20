@@ -27,7 +27,10 @@ public sealed class ValidatorInfo : TypeInfo
 
 	public string AssemblyName { get; }
 	public string ValidatedTypeName { get; }
+	internal string? ManifestModel { get; set; }
 }
+
+sealed class InternalValidatorModelInfo(string model) : TypeInfo(model, default, []);
 
 public sealed class AbstractValidatorInfo : TypeInfo
 {
@@ -95,5 +98,4 @@ public sealed class EndpointInfo : TypeInfo
 	public string? ResponseType { get; }
 	public bool ResponseIsNullable { get; }
 	public bool DisableValidation { get; }
-	internal bool HasInternalValidator { get; set; }
 }

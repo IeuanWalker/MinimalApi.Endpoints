@@ -58,6 +58,7 @@ sealed class TypeInfoSequenceComparer : IEqualityComparer<ImmutableArray<TypeInf
 			(EndpointInfo a, EndpointInfo b) => RouteKey(a) == RouteKey(b) && HandlerKey(a) == HandlerKey(b),
 			(EndpointGroupInfo a, EndpointGroupInfo b) => GroupKey(a) == GroupKey(b),
 			(ValidatorInfo a, ValidatorInfo b) => ValidatorKey(a) == ValidatorKey(b),
+			(InternalValidatorModelInfo, InternalValidatorModelInfo) => true,
 			(AbstractValidatorInfo a, AbstractValidatorInfo b) => a.ValidatedTypeName == b.ValidatedTypeName,
 			// Plain TypeInfo carries diagnostics. New subclasses must opt in to caching.
 			_ => x.GetType() == typeof(TypeInfo)
@@ -67,11 +68,11 @@ sealed class TypeInfoSequenceComparer : IEqualityComparer<ImmutableArray<TypeInf
 	static (HttpVerb, string, string?, string?, string?) RouteKey(EndpointInfo e) =>
 		(e.HttpVerb, e.RoutePattern, e.WithName, e.WithTags, e.Group);
 
-	static (string?, (RequestBindingTypeEnum, string?)?, bool, bool, string?, bool) HandlerKey(EndpointInfo e) =>
-		(e.RequestType, e.RequestBindingType, e.DisableValidation, e.HasInternalValidator, e.ResponseType, e.ResponseIsNullable);
+	static (string?, (RequestBindingTypeEnum, string?)?, bool, string?, bool) HandlerKey(EndpointInfo e) =>
+		(e.RequestType, e.RequestBindingType, e.DisableValidation, e.ResponseType, e.ResponseIsNullable);
 
 	static (string, string?, string?) GroupKey(EndpointGroupInfo g) => (g.Pattern, g.WithName, g.WithTags);
-	static (string, string) ValidatorKey(ValidatorInfo v) => (v.ValidatedTypeName, v.AssemblyName);
+	static (string, string, string?) ValidatorKey(ValidatorInfo v) => (v.ValidatedTypeName, v.AssemblyName, v.ManifestModel);
 	static (string, string, string, string, DiagnosticSeverity, CachableLocation) DiagnosticKey(DiagnosticInfo d) =>
 		(d.Id, d.Title, d.MessageFormat, d.Category, d.Severity, d.Location);
 

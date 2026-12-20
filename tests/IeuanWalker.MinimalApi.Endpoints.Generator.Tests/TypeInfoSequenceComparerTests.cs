@@ -27,7 +27,7 @@ public class TypeInfoSequenceComparerTests
 		ImmutableArray<TypeInfo?> original = Metadata();
 		comparer.Equals(original, Metadata(bindingName: "other")).ShouldBeFalse();
 		comparer.Equals(original, Metadata(nullable: false)).ShouldBeFalse();
-		comparer.Equals(original, Metadata(hasInternalValidator: true)).ShouldBeFalse();
+		comparer.Equals(original, Metadata(markedModel: "Other")).ShouldBeFalse();
 		comparer.Equals(original, Metadata(groupTags: "other")).ShouldBeFalse();
 		comparer.Equals(original, Metadata(assembly: "Other")).ShouldBeFalse();
 		comparer.Equals(original, Metadata(abstractModel: "Other")).ShouldBeFalse();
@@ -36,14 +36,14 @@ public class TypeInfoSequenceComparerTests
 	}
 
 	static ImmutableArray<TypeInfo?> Metadata(string bindingName = "id", bool nullable = true,
-		bool hasInternalValidator = false, string groupTags = "Tags", string assembly = "Feature",
+		string markedModel = "Model", string groupTags = "Tags", string assembly = "Feature",
 		string abstractModel = "Model", int version = 2, string path = "Host.cs")
 	{
 		CachableLocation location = CachableLocation.FromLocation(Location.Create(path, default, new LinePositionSpan()));
 		return [
 			new EndpointInfo("Endpoint", HttpVerb.Get, "/get", "Get", "Tags", "Group", "Model",
-				(RequestBindingTypeEnum.FromQuery, bindingName), false, "Response", default, [], nullable)
-				{ HasInternalValidator = hasInternalValidator },
+				(RequestBindingTypeEnum.FromQuery, bindingName), false, "Response", default, [], nullable),
+			new InternalValidatorModelInfo(markedModel),
 			new EndpointGroupInfo("Group", "/group", "GroupName", groupTags, default, []),
 			new ValidatorInfo("Validator", "Model", assembly, default, []),
 			new AbstractValidatorInfo("AbstractValidator", abstractModel, default, []),

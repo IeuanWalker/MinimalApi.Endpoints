@@ -57,7 +57,12 @@ public partial class EndpointGenerator
 				return null;
 			}
 
-			return new ValidatorInfo(type.ToDisplayString(), model.ToDisplayString(), type.ContainingAssembly.Name, location, []);
+			return new ValidatorInfo(type.ToDisplayString(), model.ToDisplayString(), type.ContainingAssembly.Name, location, [])
+			{
+				ManifestModel = !IsPublic(type) && IsPublicModel(model)
+					? model.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+					: null
+			};
 		}
 
 		INamedTypeSymbol? fluent = compilation.GetTypeByMetadataName(fullAbstractValidator);
@@ -73,6 +78,14 @@ public partial class EndpointGenerator
 		}
 		return null;
 	}
+
+	static bool IsPublicModel(ITypeSymbol model) => model switch
+	{
+		IArrayTypeSymbol array => IsPublicModel(array.ElementType),
+		INamedTypeSymbol named => named.DeclaredAccessibility == Accessibility.Public &&
+			(named.ContainingType is null || IsPublicModel(named.ContainingType)) && named.TypeArguments.All(IsPublicModel),
+		_ => false
+	};
 
 	// Each assembly describes only its own declarations. Re-exporting imports would duplicate
 	// a shared library's entries when several feature projects reference it.
@@ -115,16 +128,19 @@ public partial class EndpointGenerator
 				{
 					source.Append(", DisableValidation = true");
 				}
-				else if (endpoint.RequestType is not null && internalValidatorModels.Contains(endpoint.RequestType))
-				{
-					source.Append(", HasInternalValidator = true");
-				}
 				if (endpoint.ResponseIsNullable)
 				{
 					source.Append(", ResponseIsNullable = true");
 				}
 			}
 			source.AppendLine(")]");
+		}
+
+		// Emit markers even in a validator-only library. No reference to the internal type escapes.
+		foreach (string model in internalValidatorModels.Distinct(StringComparer.Ordinal).OrderBy(m => m, StringComparer.Ordinal))
+		{
+			context.CancellationToken.ThrowIfCancellationRequested();
+			source.AppendLine($"[assembly: global::{manifestName}({manifestVersion}, typeof({model}), HasInternalValidator = true)]");
 		}
 
 		if (source.Length > 0)
@@ -153,6 +169,7 @@ public partial class EndpointGenerator
 		// Reading them avoids walking every namespace and type in each referenced assembly.
 		ImmutableArray<TypeInfo?>.Builder result = ImmutableArray.CreateBuilder<TypeInfo?>();
 		HashSet<ISymbol> seen = new(SymbolEqualityComparer.Default);
+		HashSet<ISymbol> markedModels = new(SymbolEqualityComparer.Default);
 		Dictionary<string, bool> uniqueNames = new(StringComparer.Ordinal);
 		foreach (IAssemblySymbol assembly in compilation.SourceModule.ReferencedAssemblySymbols.OrderBy(a => a.Identity.ToString(), StringComparer.Ordinal))
 		{
@@ -162,9 +179,7 @@ public partial class EndpointGenerator
 				if (!SymbolEqualityComparer.Default.Equals(entry.AttributeClass, manifest) ||
 					entry.ConstructorArguments.Length != 2 ||
 					entry.ConstructorArguments[0].Value is not int version ||
-					entry.ConstructorArguments[1].Value is not INamedTypeSymbol type ||
-					!SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, assembly) ||
-					type.TypeKind == TypeKind.Error || type.IsAbstract || !IsPublic(type) || !seen.Add(type))
+					entry.ConstructorArguments[1].Value is not ITypeSymbol symbol)
 				{
 					continue;
 				}
@@ -178,7 +193,20 @@ public partial class EndpointGenerator
 					break;
 				}
 
-				if (CanReference(type) && ReadEntry(compilation, type, entry, CanReference) is { } info)
+				// Markers may point to models owned by another assembly. Keep their identities
+				// separate from registrations, which must belong to the declaring assembly.
+				if (entry.NamedArguments.Any(a => a.Key == "HasInternalValidator" && a.Value.Value is true))
+				{
+					if (markedModels.Add(symbol) && CanReference(symbol))
+					{
+						result.Add(new InternalValidatorModelInfo(symbol.ToDisplayString()));
+					}
+					continue;
+				}
+
+				if (symbol is INamedTypeSymbol type && SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, assembly) &&
+					type.TypeKind != TypeKind.Error && !type.IsAbstract && IsPublic(type) && seen.Add(type) &&
+					CanReference(type) && ReadEntry(compilation, type, entry, CanReference) is { } info)
 				{
 					result.Add(info);
 				}
@@ -294,9 +322,6 @@ public partial class EndpointGenerator
 
 		return new EndpointInfo(name, method, pattern, Text("WithName"), Text("WithTags"),
 			group?.ToDisplayString(), request?.ToDisplayString(), binding,
-			Value("DisableValidation") is true, response?.ToDisplayString(), default, [], Value("ResponseIsNullable") is true)
-		{
-			HasInternalValidator = Value("HasInternalValidator") is true
-		};
+			Value("DisableValidation") is true, response?.ToDisplayString(), default, [], Value("ResponseIsNullable") is true);
 	}
 }

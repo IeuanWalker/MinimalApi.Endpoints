@@ -147,8 +147,78 @@ public class AssemblyManifestTests
 
 		string updated = shared.Replace("/bookings", "/orders", StringComparison.Ordinal)
 			.Replace("public class RequestValidator", "internal class RequestValidator", StringComparison.Ordinal);
-		string after = await GetHostExtensions(EditProject(solution, "Contracts", updated));
+		Solution edited = EditProject(solution, "Contracts", updated);
+		string after = await GetHostExtensions(edited);
+		// Workspace compilation diagnostics exclude generator diagnostics. Run the host driver
+		// against the same project references to check the validation error explicitly.
+		CancellationToken ct = TestContext.Current.CancellationToken;
+		Project host = edited.Projects.Single(p => p.Name == "Host").WithAnalyzerReferences([]);
+		Compilation input = (await host.GetCompilationAsync(ct))!;
+		GeneratorDriver driver = CSharpGeneratorDriver.Create(new EndpointGenerator()).RunGenerators(input, ct);
+		driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI013").Severity.ShouldBe(DiagnosticSeverity.Error);
+		(await GetHostExtensions(EditProject(edited, "Contracts", shared))).ShouldBe(before);
 		await Verify(after, "cs");
+	}
+
+	[Fact]
+	public Task InternalValidatorInContractsIsDetectedByHostForSeparateFeature()
+	{
+		MetadataReference contracts = CompileLibrary("Contracts", shared.Replace("public class RequestValidator", "internal class RequestValidator", StringComparison.Ordinal));
+		MetadataReference bookings = CompileLibrary("Bookings", feature, contracts);
+		GeneratorDriver driver = Generate("Host", "", bookings, contracts).Driver;
+		Diagnostic error = driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI013");
+		error.Severity.ShouldBe(DiagnosticSeverity.Error);
+		error.GetMessage().ShouldContain("Bookings.Create");
+		error.GetMessage().ShouldContain("Contracts.Request");
+		return Verify(driver);
+	}
+
+	[Fact]
+	public void AddingAndRemovingOnlyTheValidatorMarkerRefreshesHostDiagnostics()
+	{
+		CancellationToken ct = TestContext.Current.CancellationToken;
+		MetadataReference contracts = CompileLibrary("Contracts", "namespace Models; public record Request(string Name);");
+		MetadataReference empty = CompileLibrary("Validation", "", contracts);
+		MetadataReference marked = CompileLibrary("Validation", "internal class Hidden : Validator<Models.Request> { }", contracts);
+		string source = imports + """
+			return;
+			internal class Local : IEndpointWithoutResponse<Models.Request>
+			{
+				public static void Configure(RouteHandlerBuilder builder) => builder.Post("/local");
+				public Task Handle(Models.Request request, CancellationToken ct) => Task.CompletedTask;
+			}
+			""";
+		CSharpCompilation host = CSharpCompilation.Create("Host",
+			[CSharpSyntaxTree.ParseText(source, cancellationToken: ct)], [.. platformReferences, contracts, empty],
+			new CSharpCompilationOptions(OutputKind.ConsoleApplication));
+		GeneratorDriver driver = CSharpGeneratorDriver.Create(new EndpointGenerator()).RunGenerators(host, ct);
+		driver.GetRunResult().Diagnostics.ShouldBeEmpty();
+		driver = driver.RunGenerators(host.ReplaceReference(empty, marked), ct);
+		driver.GetRunResult().Diagnostics.Single().Id.ShouldBe("MINAPI013");
+		driver = driver.RunGenerators(host, ct);
+		driver.GetRunResult().Diagnostics.ShouldBeEmpty();
+	}
+
+	[Fact]
+	public Task ValidatorOnlyLibraryMarksExternalModelWithoutExportingValidator()
+	{
+		MetadataReference contracts = CompileLibrary("Contracts", shared.Replace("public class RequestValidator : Validator<Request> { }", "", StringComparison.Ordinal));
+		MetadataReference bookings = CompileLibrary("Bookings", feature, contracts);
+		var validators = Generate("Validation", "internal class Hidden : Validator<Contracts.Request> { }", contracts);
+		MetadataReference validation = EmitReference(validators.Output);
+
+		var missing = Generate("Host", "", contracts, bookings, validation);
+		missing.Driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI013").Severity.ShouldBe(DiagnosticSeverity.Error);
+
+		var replacement = Generate("Host", "internal class Replacement : Validator<Contracts.Request> { }", contracts, bookings, validation);
+		replacement.Driver.GetRunResult().Diagnostics.ShouldNotContain(d => d.Id == "MINAPI013");
+		replacement.Extensions!.ShouldContain("FluentValidationFilter<global::Contracts.Request>");
+
+		MetadataReference disabled = CompileLibrary("Bookings", feature.Replace(".RequestFromBody()", ".DisableValidation()", StringComparison.Ordinal), contracts);
+		var optedOut = Generate("Host", "", contracts, disabled, validation);
+		optedOut.Driver.GetRunResult().Diagnostics.ShouldNotContain(d => d.Id == "MINAPI013");
+		optedOut.Extensions!.ShouldNotContain("FluentValidationFilter<");
+		return Verify(validators.Driver);
 	}
 
 	[Fact]
