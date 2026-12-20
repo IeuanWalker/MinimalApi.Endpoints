@@ -18,8 +18,7 @@ namespace TestAssembly;
 
 public static class EndpointExtensions
 {
-	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder) => builder.AddEndpointsFromTestAssembly();
-	public static IHostApplicationBuilder AddEndpointsFromTestAssembly(this IHostApplicationBuilder builder)
+	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
 		builder.Services.AddScoped<global::TestNamespace.UpdateUserEndpoint>();
 		builder.Services.AddScoped<global::TestNamespace.PatchUserEndpoint>();
@@ -27,8 +26,7 @@ public static class EndpointExtensions
 		return builder;
 	}
 
-	public static WebApplication MapEndpoints(this WebApplication app) => app.MapEndpointsFromTestAssembly();
-	public static WebApplication MapEndpointsFromTestAssembly(this WebApplication app)
+	public static WebApplication MapEndpoints(this WebApplication app)
 	{
 		// PUT: /api/users/{id}
 		RouteHandlerBuilder put_Users_0 = app

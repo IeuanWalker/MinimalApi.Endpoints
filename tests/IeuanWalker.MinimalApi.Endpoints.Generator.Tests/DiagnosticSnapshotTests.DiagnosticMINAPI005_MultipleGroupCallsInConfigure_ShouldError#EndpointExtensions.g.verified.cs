@@ -18,16 +18,14 @@ namespace TestAssembly;
 
 public static class EndpointExtensions
 {
-	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder) => builder.AddEndpointsFromTestAssembly();
-	public static IHostApplicationBuilder AddEndpointsFromTestAssembly(this IHostApplicationBuilder builder)
+	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
 		builder.Services.AddScoped<global::TestNamespace.MultipleGroupCallsEndpoint>();
 
 		return builder;
 	}
 
-	public static WebApplication MapEndpoints(this WebApplication app) => app.MapEndpointsFromTestAssembly();
-	public static WebApplication MapEndpointsFromTestAssembly(this WebApplication app)
+	public static WebApplication MapEndpoints(this WebApplication app)
 	{
 		// GET: /api/multi/{id}
 		RouteHandlerBuilder get_Multi_0 = app

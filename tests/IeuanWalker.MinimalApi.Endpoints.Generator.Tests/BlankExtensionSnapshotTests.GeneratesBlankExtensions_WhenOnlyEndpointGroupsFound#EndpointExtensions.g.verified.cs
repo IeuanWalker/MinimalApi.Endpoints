@@ -12,7 +12,5 @@ namespace TestAssembly;
 public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder) => builder;
-	public static IHostApplicationBuilder AddEndpointsFromTestAssembly(this IHostApplicationBuilder builder) => builder;
 	public static WebApplication MapEndpoints(this WebApplication app) => app;
-	public static WebApplication MapEndpointsFromTestAssembly(this WebApplication app) => app;
 }

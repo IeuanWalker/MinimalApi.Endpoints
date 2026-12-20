@@ -64,12 +64,11 @@ public partial class EndpointGenerator : IIncrementalGenerator
 				})
 			.Where(static item => item.Info is not null);
 
-		// Both outputs use local declarations directly, so neither callback has to run first.
-		// Internal types can participate in local registration but stay out of the public manifest.
+		// Libraries publish only their own public declarations. Hosts also register their internal types.
 		IncrementalValueProvider<ImmutableArray<TypeInfo>> exports = local.Where(static item => item.Export)
 			.Select(static (item, _) => item.Info!).Collect();
 		// Record the affected request models without exposing internal validator types.
-		var internalValidatorModels = local.Where(static item => !item.Export && item.Info is ValidatorInfo)
+		IncrementalValueProvider<ImmutableArray<string>> internalValidatorModels = local.Where(static item => !item.Export && item.Info is ValidatorInfo)
 			.Select(static (item, _) => ((ValidatorInfo)item.Info!).ValidatedTypeName).Collect();
 		context.RegisterSourceOutput(exports.Combine(internalValidatorModels),
 			static (spc, input) => WriteManifest(spc, input.Left, input.Right));
@@ -77,11 +76,11 @@ public partial class EndpointGenerator : IIncrementalGenerator
 		IncrementalValueProvider<ImmutableArray<TypeInfo?>> types = local.Select(static (item, _) => item.Info).Collect();
 		// A referenced project can change without any local syntax changing. Read its manifest
 		// from the assembly symbols Roslyn supplies with each compilation snapshot.
-		IncrementalValueProvider<ImmutableArray<TypeInfo?>> references = context.CompilationProvider.Select(static (c, ct) => ReadManifests(c, ct));
+		IncrementalValueProvider<ImmutableArray<TypeInfo?>> references = context.CompilationProvider.Select(static (c, ct) =>
+			IsLibrary(c) ? ImmutableArray<TypeInfo?>.Empty : ReadManifests(c, ct));
 		IncrementalValueProvider<(string Name, bool IsLibrary)> target = context.CompilationProvider.Select(static (c, _) =>
-			(Name: c.Assembly.Name.Trim(), IsLibrary: c.Options.OutputKind == OutputKind.DynamicallyLinkedLibrary));
+			(Name: c.Assembly.Name.Trim(), IsLibrary: IsLibrary(c)));
 
-		// Types - current assembly, References - manifests from referenced assemblies, Target - current assembly name and library flag
 		context.RegisterSourceOutput(types.Combine(references).Combine(target), static (spc, input) =>
 		{
 			((ImmutableArray<TypeInfo?> localTypes, ImmutableArray<TypeInfo?> imported), (string? assemblyName, bool isLibrary)) = input;
@@ -89,6 +88,9 @@ public partial class EndpointGenerator : IIncrementalGenerator
 			Execute(localTypes.AddRange(imported), assemblyName, spc, isLibrary);
 		});
 	}
+
+	static bool IsLibrary(Compilation compilation) => compilation.Options.OutputKind is
+		OutputKind.DynamicallyLinkedLibrary or OutputKind.NetModule or OutputKind.WindowsRuntimeMetadata;
 
 	static TypeInfo? ExtractTypeInfo(GeneratorSyntaxContext context, CancellationToken cancellationToken, out bool export)
 	{
@@ -219,12 +221,15 @@ public partial class EndpointGenerator : IIncrementalGenerator
 		List<ValidatorInfo> allValidators = [.. typeInfos.OfType<ValidatorInfo>()];
 		List<AbstractValidatorInfo> allAbstractValidators = [.. typeInfos.OfType<AbstractValidatorInfo>()];
 
-		// Never silently map a grouped endpoint at the root when its module lacks metadata.
-		HashSet<string> groups = new(allEndpointGroups.Select(g => g.TypeName), StringComparer.Ordinal);
-		foreach (EndpointInfo endpoint in allEndpoints.Where(e => e.Group is not null && !groups.Contains(e.Group)).ToArray())
+		// Only the host has the complete set of groups, including those declared in other projects.
+		if (!isLibrary)
 		{
-			context.ReportDiagnostic(Diagnostic.Create(missingGroup, endpoint.Location.ToLocation(), endpoint.Group, endpoint.TypeName));
-			allEndpoints.Remove(endpoint);
+			HashSet<string> groups = new(allEndpointGroups.Select(g => g.TypeName), StringComparer.Ordinal);
+			foreach (EndpointInfo endpoint in allEndpoints.Where(e => e.Group is not null && !groups.Contains(e.Group)).ToArray())
+			{
+				context.ReportDiagnostic(Diagnostic.Create(missingGroup, endpoint.Location.ToLocation(), endpoint.Group, endpoint.TypeName));
+				allEndpoints.Remove(endpoint);
+			}
 		}
 
 		// Report diagnostics
@@ -307,6 +312,12 @@ public partial class EndpointGenerator : IIncrementalGenerator
 			}
 		}
 
+		// Emitting even empty extensions in libraries makes the host's calls ambiguous.
+		if (isLibrary)
+		{
+			return;
+		}
+
 		string source = allEndpoints.Count == 0
 			? GenerateBlankExtensions(assemblyName)
 			: GenerateEndpointExtensions(allEndpoints, allEndpointGroups, allValidators, assemblyName);
@@ -317,7 +328,6 @@ public partial class EndpointGenerator : IIncrementalGenerator
 	static string GenerateEndpointExtensions(List<EndpointInfo> endpointClasses, List<EndpointGroupInfo> endpointGroups, List<ValidatorInfo> validators, string assemblyName)
 	{
 		using IndentedTextBuilder builder = new();
-		string sanitisedAssemblyName = assemblyName?.Sanitize(string.Empty) ?? "Assembly";
 
 		// Generated identifiers use a running endpoint index. Keep both group and endpoint
 		// order stable across builds, even when Roslyn supplies files or references in a different order.
@@ -359,9 +369,7 @@ public partial class EndpointGenerator : IIncrementalGenerator
 		builder.AppendLine("public static class EndpointExtensions");
 		using (builder.AppendBlock())
 		{
-			// Generate AddEndpoints methods
-			builder.AppendLine($"public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder) => builder.AddEndpointsFrom{sanitisedAssemblyName}();");
-			builder.AppendLine($"public static IHostApplicationBuilder AddEndpointsFrom{sanitisedAssemblyName}(this IHostApplicationBuilder builder)");
+			builder.AppendLine("public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)");
 			using (builder.AppendBlock())
 			{
 				// Remove each validator after its first registration. Keep the original list intact
@@ -406,8 +414,7 @@ public partial class EndpointGenerator : IIncrementalGenerator
 			builder.AppendEmptyLine();
 
 			// Generate MapEndpoints method with grouping
-			builder.AppendLine($"public static WebApplication MapEndpoints(this WebApplication app) => app.MapEndpointsFrom{sanitisedAssemblyName}();");
-			builder.AppendLine($"public static WebApplication MapEndpointsFrom{sanitisedAssemblyName}(this WebApplication app)");
+			builder.AppendLine("public static WebApplication MapEndpoints(this WebApplication app)");
 			using (builder.AppendBlock())
 			{
 				int groupIndex = 0;
@@ -427,7 +434,6 @@ public partial class EndpointGenerator : IIncrementalGenerator
 						builder.AppendLine($"// GROUP: {group.TypeName}");
 						builder.AppendLine($"// {endpointGroup.Count()} endpoints");
 						builder.AppendLine($"// {new string('*', group.TypeName.Length + 7)}");
-						// Class libraries may lack the Web SDK's implicit Microsoft.AspNetCore.Routing import.
 						builder.AppendLine($"RouteGroupBuilder {groupName} = global::{group.TypeName}.Configure(app);");
 						builder.AppendEmptyLine();
 
@@ -475,8 +481,6 @@ public partial class EndpointGenerator : IIncrementalGenerator
 
 	static string GenerateBlankExtensions(string assemblyName)
 	{
-		string sanitisedAssemblyName = assemblyName?.Sanitize(string.Empty) ?? "Assembly";
-
 		return $$"""
 				// <auto-generated>
 				//   Generated by the IeuanWalker.MinimalApi.Endpoints
@@ -486,14 +490,12 @@ public partial class EndpointGenerator : IIncrementalGenerator
 				using Microsoft.AspNetCore.Builder;
 				using Microsoft.Extensions.Hosting;
 
-				namespace {{sanitisedAssemblyName}};
+				namespace {{assemblyName}};
 
 				public static class EndpointExtensions
 				{
 					public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder) => builder;
-					public static IHostApplicationBuilder AddEndpointsFrom{{sanitisedAssemblyName}}(this IHostApplicationBuilder builder) => builder;
 					public static WebApplication MapEndpoints(this WebApplication app) => app;
-					public static WebApplication MapEndpointsFrom{{sanitisedAssemblyName}}(this WebApplication app) => app;
 				}
 				""";
 	}

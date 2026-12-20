@@ -20,8 +20,7 @@ namespace Host;
 
 public static class EndpointExtensions
 {
-	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder) => builder.AddEndpointsFromHost();
-	public static IHostApplicationBuilder AddEndpointsFromHost(this IHostApplicationBuilder builder)
+	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
 		builder.Services.AddScoped<global::Bookings.Create>();
 
@@ -31,8 +30,7 @@ public static class EndpointExtensions
 		return builder;
 	}
 
-	public static WebApplication MapEndpoints(this WebApplication app) => app.MapEndpointsFromHost();
-	public static WebApplication MapEndpointsFromHost(this WebApplication app)
+	public static WebApplication MapEndpoints(this WebApplication app)
 	{
 		// *****************************
 		// GROUP: Contracts.BookingGroup

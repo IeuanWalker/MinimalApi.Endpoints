@@ -11,7 +11,5 @@ namespace Host;
 public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder) => builder;
-	public static IHostApplicationBuilder AddEndpointsFromHost(this IHostApplicationBuilder builder) => builder;
 	public static WebApplication MapEndpoints(this WebApplication app) => app;
-	public static WebApplication MapEndpointsFromHost(this WebApplication app) => app;
 }

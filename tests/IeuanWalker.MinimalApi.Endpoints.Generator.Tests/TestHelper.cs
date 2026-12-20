@@ -11,8 +11,7 @@ public static class TestHelper
 	public static Task Verify(string source, [CallerFilePath] string sourceFile = "")
 	{
 		GeneratorDriver driver = RunGenerator(CSharpSyntaxTree.ParseText(source));
-		return Verifier.Verify(driver, sourceFile: sourceFile)
-			.IgnoreGeneratedResult(result => result.HintName == "EndpointManifest.g.cs");
+		return Verifier.Verify(driver, sourceFile: sourceFile);
 	}
 
 	internal static string GenerateExtensions(params SyntaxTree[] syntaxTrees) => RunGenerator(syntaxTrees)

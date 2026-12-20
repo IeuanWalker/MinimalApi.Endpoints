@@ -40,20 +40,34 @@ public class AssemblyManifestTests
 		}
 		""";
 
+	static string FeatureWithValidator(string accessibility, string option = "") =>
+		shared.Replace("public class RequestValidator", $"{accessibility} class RequestValidator", StringComparison.Ordinal)
+			+ feature.Replace("namespace Bookings;", "", StringComparison.Ordinal)
+				.Replace(".RequestFromBody()", ".RequestFromBody()" + option, StringComparison.Ordinal);
+
+	[Theory]
+	[InlineData("public", false)]
+	[InlineData("internal", false)]
+	[InlineData("internal", true)]
+	public Task FeatureManifestCapturesValidatorVisibilityAndValidationSettings(string accessibility, bool disabled)
+	{
+		string source = FeatureWithValidator(accessibility, disabled ? ".DisableValidation()" : "");
+		return Verify(Generate("Feature", source).Driver).UseParameters(accessibility, disabled);
+	}
+
 	[Fact]
 	public Task HostWarnsWhenAnExportedEndpointLosesItsInternalValidator()
 	{
-		string source = shared.Replace("public class RequestValidator", "internal class RequestValidator", StringComparison.Ordinal)
-			+ feature.Replace("namespace Bookings;", "", StringComparison.Ordinal);
-		var library = Generate("Feature", source);
-		library.Extensions.ShouldContain("FluentValidationFilter<global::Contracts.Request>");
+		string source = FeatureWithValidator("internal");
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) library = Generate("Feature", source);
+		library.Extensions.ShouldBeNull();
 		library.Driver.GetRunResult().Diagnostics.ShouldNotContain(d => d.Id == "MINAPI013");
 
 		MetadataReference reference = EmitReference(library.Output);
-		var host = Generate("Host", "", reference);
-		var replacement = Generate("Host", "internal class HostValidator : Validator<Contracts.Request> { }", reference);
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", "", reference);
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) replacement = Generate("Host", "internal class HostValidator : Validator<Contracts.Request> { }", reference);
 		replacement.Driver.GetRunResult().Diagnostics.ShouldNotContain(d => d.Id == "MINAPI013");
-		replacement.Extensions.ShouldContain("FluentValidationFilter<global::Contracts.Request>");
+		replacement.Extensions!.ShouldContain("FluentValidationFilter<global::Contracts.Request>");
 		return Verify(host.Driver);
 	}
 
@@ -62,10 +76,8 @@ public class AssemblyManifestTests
 	[InlineData("internal", ".DisableValidation()")]
 	public Task HostDoesNotWarnWhenValidatorIsPublicOrValidationIsDisabled(string accessibility, string option)
 	{
-		string source = shared.Replace("public class RequestValidator", $"{accessibility} class RequestValidator", StringComparison.Ordinal)
-			+ feature.Replace("namespace Bookings;", "", StringComparison.Ordinal)
-				.Replace(".RequestFromBody()", ".RequestFromBody()" + option, StringComparison.Ordinal);
-		var host = Generate("Host", "", CompileLibrary("Feature", source));
+		string source = FeatureWithValidator(accessibility, option);
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", "", CompileLibrary("Feature", source));
 		return Verify(host.Driver).UseParameters(accessibility);
 	}
 
@@ -174,8 +186,51 @@ public class AssemblyManifestTests
 			}
 			""", contracts);
 
-		var host = Generate("Host", "", contracts, bookings, reports);
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", "", contracts, bookings, reports);
 		host.Extensions.ShouldBe(Generate("Host", "", reports, bookings, contracts).Extensions);
+		return Verify(host.Driver);
+	}
+
+	[Fact]
+	public Task HostCanImportValidatorAndFeatureNamespacesWithoutAmbiguousExtensions()
+	{
+		MetadataReference validators = CompileLibrary("Shared", """
+			namespace Shared;
+			public record Input(string Name);
+			public class InputValidator : Validator<Input> { }
+			""");
+		MetadataReference featureLibrary = CompileLibrary("Feature", """
+			namespace Feature;
+			public class Save : IEndpointWithoutResponse<Shared.Input>
+			{
+				public static void Configure(RouteHandlerBuilder builder) => builder.Post("/save");
+				public Task Handle(Shared.Input request, CancellationToken ct) => Task.CompletedTask;
+			}
+			""", validators);
+
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", """
+			using Host;
+			using Shared;
+			using Feature;
+
+			var builder = WebApplication.CreateBuilder();
+			builder.AddEndpoints();
+			var app = builder.Build();
+			app.MapEndpoints();
+			""", validators, featureLibrary);
+		return Verify(host.Driver);
+	}
+
+	[Fact]
+	public Task InternalHostEndpointIsRegisteredLocallyWithoutWarning()
+	{
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", """
+			internal class LocalEndpoint : IEndpoint
+			{
+				public static void Configure(RouteHandlerBuilder builder) => builder.Get("/local");
+				public Task Handle(CancellationToken ct) => Task.CompletedTask;
+			}
+			""");
 		return Verify(host.Driver);
 	}
 
@@ -183,7 +238,7 @@ public class AssemblyManifestTests
 	public Task FeatureManifestOnlyExportsItsOwnPublicTypes()
 	{
 		MetadataReference contracts = CompileLibrary("Contracts", shared);
-		var result = Generate("Bookings", feature + """
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) result = Generate("Bookings", feature + """
 
 			internal class Secret : IEndpoint
 			{
@@ -202,7 +257,7 @@ public class AssemblyManifestTests
 			[CSharpSyntaxTree.ParseText(imports + shared, cancellationToken: TestContext.Current.CancellationToken)],
 			platformReferences, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
-		var result = Generate("Host", feature, EmitReference(library));
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) result = Generate("Host", feature, EmitReference(library));
 		return Verify(result.Driver);
 	}
 
@@ -210,7 +265,7 @@ public class AssemblyManifestTests
 	public Task DuplicateLocalAndExternalValidatorsReportErrors()
 	{
 		MetadataReference contracts = CompileLibrary("Contracts", shared);
-		var result = Generate("Host", """
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) result = Generate("Host", """
 			namespace Local;
 			public class OtherValidator : Validator<Contracts.Request> { }
 			""", contracts);
@@ -223,7 +278,7 @@ public class AssemblyManifestTests
 	{
 		MetadataReference contracts = CompileLibrary("Contracts", shared);
 		MetadataReference bookings = CompileLibrary("Bookings", feature.Replace(".RequestFromBody()", ".DisableValidation()", StringComparison.Ordinal), contracts);
-		var result = Generate("Host", """
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) result = Generate("Host", """
 			namespace Local;
 			public class Unregistered : FluentValidation.AbstractValidator<Contracts.Request> { }
 			""", contracts, bookings);
@@ -234,9 +289,9 @@ public class AssemblyManifestTests
 	[Fact]
 	public Task GroupOnlyLibraryDefersUnusedGroupDiagnosticToHost()
 	{
-		var library = Generate("Contracts", shared);
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) library = Generate("Contracts", shared);
 		library.Driver.GetRunResult().Diagnostics.ShouldNotContain(d => d.Id == "MINAPI006");
-		var host = Generate("Host", "", EmitReference(library.Output));
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", "", EmitReference(library.Output));
 		return Verify(host.Driver);
 	}
 
@@ -250,14 +305,14 @@ public class AssemblyManifestTests
 			public class First { }
 			public class Second { }
 			""");
-		var host = Generate("Host", "", incompatible);
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", "", incompatible);
 		return Verify(host.Driver);
 	}
 
 	// Emit real metadata so the host has no syntax trees for the referenced declarations.
 	static MetadataReference CompileLibrary(string name, string source, params MetadataReference[] references)
 	{
-		var result = Generate(name, source, references);
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) result = Generate(name, source, references);
 		result.Driver.GetRunResult().Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ShouldBeEmpty();
 		return EmitReference(result.Output);
 	}
@@ -270,25 +325,37 @@ public class AssemblyManifestTests
 		return MetadataReference.CreateFromImage(stream.ToArray());
 	}
 
-	static (Compilation Output, GeneratorDriver Driver, string Extensions) Generate(string name, string source, params MetadataReference[] references)
+	static (Compilation Output, GeneratorDriver Driver, string? Extensions) Generate(string name, string source, params MetadataReference[] references)
 	{
 		CancellationToken ct = TestContext.Current.CancellationToken;
-		if (name == "Host")
-		{
-			source += "\ninternal static class Program { public static void Main() { } }";
-		}
+		SyntaxTree tree = CSharpSyntaxTree.ParseText(imports + source, cancellationToken: ct);
 		CSharpCompilation compilation = CSharpCompilation.Create(name,
-			[CSharpSyntaxTree.ParseText(imports + source, cancellationToken: ct)],
+			[tree],
 			[.. platformReferences, .. references],
 			new CSharpCompilationOptions(name == "Host" ? OutputKind.ConsoleApplication : OutputKind.DynamicallyLinkedLibrary,
 				nullableContextOptions: NullableContextOptions.Enable));
+		if (name == "Host" && !tree.GetCompilationUnitRoot(ct).Members.Any(m => m.IsKind(SyntaxKind.GlobalStatement)))
+		{
+			compilation = compilation.AddSyntaxTrees(CSharpSyntaxTree.ParseText(
+				"internal static class Program { public static void Main() { } }", cancellationToken: ct));
+		}
 
 		GeneratorDriver driver = CSharpGeneratorDriver.Create(new EndpointGenerator());
 		driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out _, ct);
 		GeneratorDriverRunResult run = driver.GetRunResult();
 		run.Results.ShouldAllBe(result => result.Exception == null);
 		output.GetDiagnostics(ct).Where(d => d.Severity == DiagnosticSeverity.Error).ShouldBeEmpty();
-		return (output, driver, run.GeneratedTrees.Single(tree => tree.FilePath.EndsWith("EndpointExtensions.g.cs", StringComparison.Ordinal)).ToString());
+		string? extensions = run.GeneratedTrees.SingleOrDefault(tree => tree.FilePath.EndsWith("EndpointExtensions.g.cs", StringComparison.Ordinal))?.ToString();
+		if (name == "Host")
+		{
+			extensions.ShouldNotBeNull();
+			extensions.ShouldNotContain("EndpointsFrom");
+		}
+		else
+		{
+			extensions.ShouldBeNull();
+		}
+		return (output, driver, extensions);
 	}
 
 	// A test runner's trusted platform list need not include assemblies loaded by the test project.
