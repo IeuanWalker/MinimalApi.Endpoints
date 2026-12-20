@@ -315,7 +315,8 @@ public partial class EndpointGenerator
 		// compilation. The manifest carries the declaring project's response nullability decision.
 		(ITypeSymbol? request, ITypeSymbol? response) = GetSignature(compilation, type);
 		INamedTypeSymbol? group = Value("Group") as INamedTypeSymbol;
-		if (!canReference(group) || !canReference(request) || !canReference(response))
+		// Generated mappings name the group and request directly. The compiler infers the response from Handle.
+		if (!canReference(group) || !canReference(request))
 		{
 			return null;
 		}

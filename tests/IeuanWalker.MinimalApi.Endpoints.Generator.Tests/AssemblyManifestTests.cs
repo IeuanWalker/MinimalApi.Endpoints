@@ -406,6 +406,27 @@ public class AssemblyManifestTests
 	}
 
 	[Fact]
+	public Task ReferencedEndpointsWithIdenticallyNamedResponseTypesBothMap()
+	{
+		static MetadataReference Feature(string name) => CompileLibrary(name, $$"""
+			namespace Common;
+			public record Response(string Value);
+			public class {{name}}Endpoint : IEndpointWithoutRequest<Response>
+			{
+				public static void Configure(RouteHandlerBuilder builder) => builder.Get("/{{name}}");
+				public Task<Response> Handle(CancellationToken ct) => Task.FromResult(new Response("{{name}}"));
+			}
+			""");
+
+		var host = Generate("Host", "", Feature("First"), Feature("Second"));
+		host.Driver.GetRunResult().Diagnostics.ShouldNotContain(d => d.Id == "MINAPI014");
+		string extensions = host.Extensions.ShouldNotBeNull();
+		extensions.ShouldContain(".MapGet(\"/First\"");
+		extensions.ShouldContain(".MapGet(\"/Second\"");
+		return Verify(host.Driver);
+	}
+
+	[Fact]
 	public Task ReferencedAssembliesWithIdenticalEndpointNamesReportOneCollision()
 	{
 		const string source = """
