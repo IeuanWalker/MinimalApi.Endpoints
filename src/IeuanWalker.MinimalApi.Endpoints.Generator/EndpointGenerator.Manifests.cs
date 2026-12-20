@@ -28,6 +28,11 @@ public partial class EndpointGenerator
 		"Endpoint '{0}' will be mapped without a FluentValidationFilter because its validator for '{1}' is internal. Make the validator public or provide a matching Validator<T> in the consuming project.",
 		"Validation", DiagnosticSeverity.Warning, true);
 
+	static readonly DiagnosticDescriptor conflictingType = new(
+		"MINAPI014", "Conflicting type names across assemblies",
+		"Type '{0}' is defined in multiple assemblies: {1}. Rename the type or change its namespace so generated endpoint registrations can reference it unambiguously.",
+		"Endpoint discovery", DiagnosticSeverity.Error, true);
+
 	static bool IsPublic(INamedTypeSymbol type)
 	{
 		// A public nested type still requires an accessible, closed containing type in the host.
@@ -41,12 +46,17 @@ public partial class EndpointGenerator
 		return true;
 	}
 
-	static TypeInfo? GetValidator(Compilation compilation, INamedTypeSymbol type, CachableLocation location)
+	static TypeInfo? GetValidator(Compilation compilation, INamedTypeSymbol type, CachableLocation location, Func<ITypeSymbol?, bool>? canReference = null)
 	{
 		INamedTypeSymbol? validator = compilation.GetTypeByMetadataName(fullValidator);
 		if (validator is not null &&
 			type.GetValidatedTypeFromValidator(validator) is { } model)
 		{
+			if (canReference?.Invoke(model) == false)
+			{
+				return null;
+			}
+
 			return new ValidatorInfo(type.ToDisplayString(), model.ToDisplayString(), type.ContainingAssembly.Name, location, []);
 		}
 
@@ -54,6 +64,11 @@ public partial class EndpointGenerator
 		if (fluent is not null &&
 			type.GetValidatedTypeFromValidator(fluent) is { } request)
 		{
+			if (canReference?.Invoke(request) == false)
+			{
+				return null;
+			}
+
 			return new AbstractValidatorInfo(type.ToDisplayString(), request.ToDisplayString(), location, []);
 		}
 		return null;
@@ -138,6 +153,7 @@ public partial class EndpointGenerator
 		// Reading them avoids walking every namespace and type in each referenced assembly.
 		ImmutableArray<TypeInfo?>.Builder result = ImmutableArray.CreateBuilder<TypeInfo?>();
 		HashSet<ISymbol> seen = new(SymbolEqualityComparer.Default);
+		Dictionary<string, bool> uniqueNames = new(StringComparer.Ordinal);
 		foreach (IAssemblySymbol assembly in compilation.SourceModule.ReferencedAssemblySymbols.OrderBy(a => a.Identity.ToString(), StringComparer.Ordinal))
 		{
 			ct.ThrowIfCancellationRequested();
@@ -162,16 +178,68 @@ public partial class EndpointGenerator
 					break;
 				}
 
-				if (ReadEntry(compilation, type, entry) is { } info)
+				if (CanReference(type) && ReadEntry(compilation, type, entry, CanReference) is { } info)
 				{
 					result.Add(info);
 				}
 			}
 		}
 		return result.ToImmutable();
+
+		// global:: resolves names in the host, where a local declaration can hide a referenced
+		// type. Check each definition once, including types inside arrays and generic arguments.
+		bool CanReference(ITypeSymbol? symbol)
+		{
+			if (symbol is IArrayTypeSymbol array)
+			{
+				return CanReference(array.ElementType);
+			}
+
+			if (symbol is not INamedTypeSymbol named)
+			{
+				return true;
+			}
+
+			if (!CanReference(named.ContainingType) || !named.TypeArguments.All(CanReference))
+			{
+				return false;
+			}
+
+			string metadataName = GetMetadataName(named.OriginalDefinition);
+			if (uniqueNames.TryGetValue(metadataName, out bool unique))
+			{
+				return unique;
+			}
+
+			INamedTypeSymbol[] candidates = compilation.GetTypesByMetadataName(metadataName)
+				.Where(t => compilation.IsSymbolAccessibleWithin(t, compilation.Assembly)).ToArray();
+			unique = candidates.Length <= 1;
+			uniqueNames.Add(metadataName, unique);
+			if (!unique)
+			{
+				string assemblies = string.Join(", ", candidates.Select(t => t.ContainingAssembly.Name).OrderBy(n => n, StringComparer.Ordinal));
+				Location? local = candidates.SelectMany(t => t.Locations).FirstOrDefault(l => l.IsInSource);
+				CachableLocation location = local is null ? default : CachableLocation.FromLocation(local);
+				result.Add(new TypeInfo(metadataName, location, [new DiagnosticInfo(
+					conflictingType.Id, conflictingType.Title.ToString(), conflictingType.MessageFormat.ToString(),
+					conflictingType.Category, conflictingType.DefaultSeverity, location, named.OriginalDefinition.ToDisplayString(), assemblies)]));
+			}
+			return unique;
+		}
 	}
 
-	static TypeInfo? ReadEntry(Compilation compilation, INamedTypeSymbol type, AttributeData entry)
+	static string GetMetadataName(INamedTypeSymbol type)
+	{
+		if (type.ContainingType is { } parent)
+		{
+			return GetMetadataName(parent) + "+" + type.MetadataName;
+		}
+
+		return type.ContainingNamespace.IsGlobalNamespace ? type.MetadataName :
+			type.ContainingNamespace.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat.WithMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.None)) + "." + type.MetadataName;
+	}
+
+	static TypeInfo? ReadEntry(Compilation compilation, INamedTypeSymbol type, AttributeData entry, Func<ITypeSymbol?, bool> canReference)
 	{
 		object? Value(string key)
 		{
@@ -190,7 +258,7 @@ public partial class EndpointGenerator
 		// and both a pattern and an HTTP verb for endpoints.
 		if (Text("Pattern") is not { } pattern)
 		{
-			return GetValidator(compilation, type, default);
+			return GetValidator(compilation, type, default, canReference);
 		}
 
 		string name = type.ToDisplayString();
@@ -217,10 +285,16 @@ public partial class EndpointGenerator
 
 		// Resolve request and response types from the implemented interfaces in the consuming
 		// compilation. The manifest carries the declaring project's response nullability decision.
-		(string? Request, string? Response, bool Nullable) signature = GetSignature(compilation, type);
+		(ITypeSymbol? request, ITypeSymbol? response) = GetSignature(compilation, type);
+		INamedTypeSymbol? group = Value("Group") as INamedTypeSymbol;
+		if (!canReference(group) || !canReference(request) || !canReference(response))
+		{
+			return null;
+		}
+
 		return new EndpointInfo(name, method, pattern, Text("WithName"), Text("WithTags"),
-			(Value("Group") as INamedTypeSymbol)?.ToDisplayString(), signature.Request, binding,
-			Value("DisableValidation") is true, signature.Response, default, [], Value("ResponseIsNullable") is true)
+			group?.ToDisplayString(), request?.ToDisplayString(), binding,
+			Value("DisableValidation") is true, response?.ToDisplayString(), default, [], Value("ResponseIsNullable") is true)
 		{
 			HasInternalValidator = Value("HasInternalValidator") is true
 		};

@@ -157,7 +157,7 @@ public partial class EndpointGenerator : IIncrementalGenerator
 			return null;
 		}
 
-		(string? requestTypeName, string? responseTypeName, bool responseIsNullable) = GetSignature(compilation, typeSymbol);
+		(ITypeSymbol? request, ITypeSymbol? response) = GetSignature(compilation, typeSymbol);
 
 		return new EndpointInfo(
 			typeName,
@@ -166,46 +166,41 @@ public partial class EndpointGenerator : IIncrementalGenerator
 			typeDeclaration.GetWithName(),
 			typeDeclaration.GetTags(),
 			typeDeclaration.GetGroup(endpointGroupSymbol, semanticModel, diagnostics),
-			requestTypeName,
+			request?.ToDisplayString(),
 			typeDeclaration.GetRequestTypeAndName(diagnostics),
 			typeDeclaration.DontValidate(),
-			responseTypeName,
+			response?.ToDisplayString(),
 			location,
 			diagnostics,
-			responseIsNullable);
+			response is not null && IsNullableResponse(response));
 	}
 
-	static (string? Request, string? Response, bool Nullable) GetSignature(Compilation compilation, INamedTypeSymbol typeSymbol)
+	static (ITypeSymbol? Request, ITypeSymbol? Response) GetSignature(Compilation compilation, INamedTypeSymbol typeSymbol)
 	{
 		INamedTypeSymbol endpointWithRequestAndResponseSymbol = compilation.GetTypeByMetadataName(fullIEndpointWithRequestAndResponse)!;
 		INamedTypeSymbol endpointWithoutRequestSymbol = compilation.GetTypeByMetadataName(fullIEndpointWithoutRequest)!;
 		INamedTypeSymbol endpointWithoutResponseSymbol = compilation.GetTypeByMetadataName(fullIEndpointWithoutResponse)!;
 
-		string? requestTypeName = null;
-		string? responseTypeName = null;
-		bool responseIsNullable = false;
+		ITypeSymbol? request = null;
+		ITypeSymbol? response = null;
 		foreach (INamedTypeSymbol interfaceType in typeSymbol.AllInterfaces)
 		{
 			if (SymbolEqualityComparer.Default.Equals(interfaceType.OriginalDefinition, endpointWithRequestAndResponseSymbol) && interfaceType.TypeArguments.Length == 2)
 			{
-				requestTypeName = interfaceType.TypeArguments[0].ToDisplayString();
-				ITypeSymbol responseType = interfaceType.TypeArguments[1];
-				responseTypeName = responseType.ToDisplayString();
-				responseIsNullable = IsNullableResponse(responseType);
+				request = interfaceType.TypeArguments[0];
+				response = interfaceType.TypeArguments[1];
 			}
 			else if (SymbolEqualityComparer.Default.Equals(interfaceType.OriginalDefinition, endpointWithoutRequestSymbol) && interfaceType.TypeArguments.Length == 1)
 			{
-				ITypeSymbol responseType = interfaceType.TypeArguments[0];
-				responseTypeName = responseType.ToDisplayString();
-				responseIsNullable = IsNullableResponse(responseType);
+				response = interfaceType.TypeArguments[0];
 			}
 			else if (SymbolEqualityComparer.Default.Equals(interfaceType.OriginalDefinition, endpointWithoutResponseSymbol) && interfaceType.TypeArguments.Length == 1)
 			{
-				requestTypeName = interfaceType.TypeArguments[0].ToDisplayString();
+				request = interfaceType.TypeArguments[0];
 			}
 		}
 
-		return (requestTypeName, responseTypeName, responseIsNullable);
+		return (request, response);
 	}
 
 	static bool IsNullableResponse(ITypeSymbol responseType)
@@ -216,6 +211,28 @@ public partial class EndpointGenerator : IIncrementalGenerator
 
 	static void Execute(ImmutableArray<TypeInfo?> typeInfos, string assemblyName, SourceProductionContext context, bool isLibrary)
 	{
+		bool hasTypeCollision = false;
+		foreach (DiagnosticInfo diagnosticInfo in typeInfos.Where(x => x is not null).SelectMany(x => x?.Diagnostics))
+		{
+			hasTypeCollision |= diagnosticInfo.Id == conflictingType.Id;
+			DiagnosticDescriptor descriptor = new(
+				diagnosticInfo.Id,
+				diagnosticInfo.Title,
+				diagnosticInfo.MessageFormat,
+				diagnosticInfo.Category,
+				diagnosticInfo.Severity,
+				isEnabledByDefault: true);
+			context.ReportDiagnostic(Diagnostic.Create(descriptor, diagnosticInfo.Location.ToLocation(), diagnosticInfo.MessageArgs));
+		}
+
+		// Keep the host entry points available while the build fails. Matching an incomplete
+		// set of types could otherwise generate routes without their groups or validators.
+		if (hasTypeCollision)
+		{
+			context.AddSource("EndpointExtensions.g.cs", SourceText.From(GenerateBlankExtensions(assemblyName), Encoding.UTF8));
+			return;
+		}
+
 		List<EndpointInfo> allEndpoints = [.. typeInfos.OfType<EndpointInfo>()];
 		List<EndpointGroupInfo> allEndpointGroups = [.. typeInfos.OfType<EndpointGroupInfo>()];
 		List<ValidatorInfo> allValidators = [.. typeInfos.OfType<ValidatorInfo>()];
@@ -230,19 +247,6 @@ public partial class EndpointGenerator : IIncrementalGenerator
 				context.ReportDiagnostic(Diagnostic.Create(missingGroup, endpoint.Location.ToLocation(), endpoint.Group, endpoint.TypeName));
 				allEndpoints.Remove(endpoint);
 			}
-		}
-
-		// Report diagnostics
-		foreach (DiagnosticInfo diagnosticInfo in typeInfos.Where(x => x is not null).SelectMany(x => x?.Diagnostics))
-		{
-			DiagnosticDescriptor descriptor = new(
-				diagnosticInfo.Id,
-				diagnosticInfo.Title,
-				diagnosticInfo.MessageFormat,
-				diagnosticInfo.Category,
-				diagnosticInfo.Severity,
-				isEnabledByDefault: true);
-			context.ReportDiagnostic(Diagnostic.Create(descriptor, diagnosticInfo.Location.ToLocation(), diagnosticInfo.MessageArgs));
 		}
 
 		// A library may supply groups solely for use by another project.

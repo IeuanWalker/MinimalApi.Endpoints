@@ -261,6 +261,53 @@ public class AssemblyManifestTests
 		return Verify(result.Driver);
 	}
 
+	[Theory]
+	[InlineData("Create")]
+	[InlineData("BookingGroup")]
+	[InlineData("Request")]
+	[InlineData("RequestValidator")]
+	public Task HostShadowingFeatureTypeReportsCollision(string typeName)
+	{
+		MetadataReference featureAssembly = CompileLibrary("Feature", FeatureWithValidator("public"));
+		GeneratorDriver driver = Generate("Host", $"namespace Contracts; public class {typeName} {{ }}", featureAssembly).Driver;
+		Diagnostic error = driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI014");
+		error.Severity.ShouldBe(DiagnosticSeverity.Error);
+		error.GetMessage().ShouldContain($"Contracts.{typeName}");
+		error.GetMessage().ShouldContain("Feature, Host");
+		return Verify(driver).UseParameters(typeName);
+	}
+
+	[Fact]
+	public Task HostShadowingNestedValidatorModelReportsCollision()
+	{
+		MetadataReference validators = CompileLibrary("Validators", """
+			namespace Models;
+			public class Container { public record Item(string Name); }
+			public class ItemsValidator : Validator<System.Collections.Generic.List<Container.Item[]>> { }
+			""");
+		GeneratorDriver driver = Generate("Host", "namespace Models; public class Container { public class Item { } }", validators).Driver;
+		driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI014").GetMessage().ShouldContain("Models.Container");
+		return Verify(driver);
+	}
+
+	[Fact]
+	public Task ReferencedAssembliesWithIdenticalEndpointNamesReportOneCollision()
+	{
+		const string source = """
+			namespace Common;
+			public class Ping : IEndpoint
+			{
+				public static void Configure(RouteHandlerBuilder builder) => builder.Get("/ping");
+				public Task Handle(CancellationToken ct) => Task.CompletedTask;
+			}
+			""";
+		MetadataReference first = CompileLibrary("First", source);
+		MetadataReference second = CompileLibrary("Second", source);
+		GeneratorDriver driver = Generate("Host", "", second, first).Driver;
+		driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI014").GetMessage().ShouldContain("First, Second");
+		return Verify(driver);
+	}
+
 	[Fact]
 	public Task DuplicateReferencedValidatorsIdentifyBothAssemblies()
 	{
