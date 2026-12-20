@@ -366,6 +366,41 @@ public class AssemblyManifestTests
 	}
 
 	[Fact]
+	public Task InaccessibleFeatureGroupCannotBindToSameNamedHostGroup()
+	{
+		MetadataReference library = CompileLibrary("Feature", """
+			namespace Contracts;
+			internal class BookingGroup : IEndpointGroup
+			{
+				public static RouteGroupBuilder Configure(WebApplication app) => app.MapGroup("/private").RequireAuthorization();
+			}
+			public class Create : IEndpoint
+			{
+				public static void Configure(RouteHandlerBuilder builder) => builder.Group<BookingGroup>().Post("/create");
+				public Task Handle(CancellationToken ct) => Task.CompletedTask;
+			}
+			""");
+		var host = Generate("Host", """
+			namespace Contracts;
+			public class BookingGroup : IEndpointGroup
+			{
+				public static RouteGroupBuilder Configure(WebApplication app) => app.MapGroup("/public");
+			}
+			internal class ListBookings : IEndpoint
+			{
+				public static void Configure(RouteHandlerBuilder builder) => builder.Group<BookingGroup>().Get("/list");
+				public Task Handle(CancellationToken ct) => Task.CompletedTask;
+			}
+			""", library);
+
+		host.Driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI011").Severity.ShouldBe(DiagnosticSeverity.Error);
+		string extensions = host.Extensions.ShouldNotBeNull();
+		extensions.ShouldNotContain("Contracts.Create");
+		extensions.ShouldContain("/public/list");
+		return Verify(host.Driver);
+	}
+
+	[Fact]
 	public Task MissingGroupManifestReportsErrorInsteadOfMappingAnUngroupedRoute()
 	{
 		CSharpCompilation library = CSharpCompilation.Create("Contracts",

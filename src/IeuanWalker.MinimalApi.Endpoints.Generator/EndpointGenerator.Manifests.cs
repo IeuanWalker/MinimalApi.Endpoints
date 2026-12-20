@@ -170,7 +170,7 @@ public partial class EndpointGenerator
 		ImmutableArray<TypeInfo?>.Builder result = ImmutableArray.CreateBuilder<TypeInfo?>();
 		HashSet<ISymbol> seen = new(SymbolEqualityComparer.Default);
 		HashSet<ISymbol> markedModels = new(SymbolEqualityComparer.Default);
-		Dictionary<string, bool> uniqueNames = new(StringComparer.Ordinal);
+		Dictionary<string, INamedTypeSymbol?> resolvedTypes = new(StringComparer.Ordinal);
 		foreach (IAssemblySymbol assembly in compilation.SourceModule.ReferencedAssemblySymbols.OrderBy(a => a.Identity.ToString(), StringComparer.Ordinal))
 		{
 			ct.ThrowIfCancellationRequested();
@@ -233,17 +233,20 @@ public partial class EndpointGenerator
 				return false;
 			}
 
-			string metadataName = GetMetadataName(named.OriginalDefinition);
-			if (uniqueNames.TryGetValue(metadataName, out bool unique))
+			// A unique accessible candidate may hide an inaccessible type from another assembly.
+			// Cache the candidate, since each caller can be asking about a different symbol.
+			INamedTypeSymbol definition = named.OriginalDefinition;
+			string metadataName = GetMetadataName(definition);
+			if (resolvedTypes.TryGetValue(metadataName, out INamedTypeSymbol? resolved))
 			{
-				return unique;
+				return SymbolEqualityComparer.Default.Equals(resolved, definition);
 			}
 
 			INamedTypeSymbol[] candidates = compilation.GetTypesByMetadataName(metadataName)
 				.Where(t => compilation.IsSymbolAccessibleWithin(t, compilation.Assembly)).ToArray();
-			unique = candidates.Length <= 1;
-			uniqueNames.Add(metadataName, unique);
-			if (!unique)
+			resolved = candidates.Length == 1 ? candidates[0] : null;
+			resolvedTypes.Add(metadataName, resolved);
+			if (candidates.Length > 1)
 			{
 				string assemblies = string.Join(", ", candidates.Select(t => t.ContainingAssembly.Name).OrderBy(n => n, StringComparer.Ordinal));
 				Location? local = candidates.SelectMany(t => t.Locations).FirstOrDefault(l => l.IsInSource);
@@ -252,7 +255,7 @@ public partial class EndpointGenerator
 					conflictingType.Id, conflictingType.Title.ToString(), conflictingType.MessageFormat.ToString(),
 					conflictingType.Category, conflictingType.DefaultSeverity, location, named.OriginalDefinition.ToDisplayString(), assemblies)]));
 			}
-			return unique;
+			return SymbolEqualityComparer.Default.Equals(resolved, definition);
 		}
 	}
 
@@ -315,6 +318,17 @@ public partial class EndpointGenerator
 		// compilation. The manifest carries the declaring project's response nullability decision.
 		(ITypeSymbol? request, ITypeSymbol? response) = GetSignature(compilation, type);
 		INamedTypeSymbol? group = Value("Group") as INamedTypeSymbol;
+		// A library exports only public groups. Reject a missing or inaccessible group before
+		// matching by name, so a host group cannot supply a different route or authorization policy.
+		if (entry.NamedArguments.Any(a => a.Key == "Group") &&
+			(group is null || group.TypeKind == TypeKind.Error || !IsPublic(group) ||
+				!compilation.IsSymbolAccessibleWithin(group, compilation.Assembly)))
+		{
+			return new TypeInfo(name, default, [new DiagnosticInfo(
+				missingGroup.Id, missingGroup.Title.ToString(), missingGroup.MessageFormat.ToString(),
+				missingGroup.Category, missingGroup.DefaultSeverity, default, group?.ToDisplayString() ?? "<unresolved>", name)]);
+		}
+
 		// Generated mappings name the group and request directly. The compiler infers the response from Handle.
 		if (!canReference(group) || !canReference(request))
 		{
