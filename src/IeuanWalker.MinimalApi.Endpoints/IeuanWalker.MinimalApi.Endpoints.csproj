@@ -39,7 +39,7 @@
 	<ItemGroup>
 		<PackageReference Include="FluentValidation" Version="12.2.0" />
 		<PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
-		<PackageReference Include="Microsoft.OpenApi" Version="2.13.0" />
+		<PackageReference Include="Microsoft.OpenApi" Version="2.13.1" />
 	</ItemGroup>
 
 	<ItemGroup>

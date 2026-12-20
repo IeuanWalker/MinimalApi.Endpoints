@@ -17,11 +17,11 @@
 		</PackageReference>
 		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
 		<PackageReference Include="Verify.XunitV3" Version="31.28.0" />
-		<PackageReference Include="xunit.analyzers" Version="2.0.0">
+		<PackageReference Include="xunit.analyzers" Version="2.4.0">
 		  <PrivateAssets>all</PrivateAssets>
 		  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
-		<PackageReference Include="xunit.runner.visualstudio" Version="4.0.0">
+		<PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
@@ -30,7 +30,7 @@
 		<PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
 		<PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.13.0" />
 		<PackageReference Include="Verify.SourceGenerators" Version="2.5.0" />
-		<PackageReference Include="xunit.v3" Version="4.0.0" />
+		<PackageReference Include="xunit.v3" Version="4.0.4" />
 	</ItemGroup>
 
 	<ItemGroup>
