@@ -1,2 +1,9 @@
 ﻿; Unshipped analyzer release
 ; https://github.com/dotnet/roslyn-analyzers/blob/main/src/Microsoft.CodeAnalysis.Analyzers/ReleaseTrackingAnalyzers.Help.md
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+MINAPI011 | Map group | Error | Missing endpoint group metadata
+MINAPI012 | Endpoint discovery | Error | Unsupported endpoint manifest version

@@ -11,10 +11,15 @@ public static class TestHelper
 	public static Task Verify(string source, [CallerFilePath] string sourceFile = "")
 	{
 		GeneratorDriver driver = RunGenerator(CSharpSyntaxTree.ParseText(source));
-		return Verifier.Verify(driver, sourceFile: sourceFile);
+		return Verifier.Verify(driver, sourceFile: sourceFile)
+			.IgnoreGeneratedResult(result => result.HintName == "EndpointManifest.g.cs");
 	}
 
-	internal static GeneratorDriver RunGenerator(params SyntaxTree[] syntaxTrees)
+	internal static string GenerateExtensions(params SyntaxTree[] syntaxTrees) => RunGenerator(syntaxTrees)
+		.GetRunResult().Results.Single().GeneratedSources
+		.Single(source => source.HintName == "EndpointExtensions.g.cs").SourceText.ToString();
+
+	static GeneratorDriver RunGenerator(params SyntaxTree[] syntaxTrees)
 	{
 		// Create references for all the assemblies we need
 		IEnumerable<PortableExecutableReference> references = GetReferences();
@@ -24,13 +29,9 @@ public static class TestHelper
 			assemblyName: "TestAssembly",
 			syntaxTrees: syntaxTrees,
 			references: references,
-			options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+			options: new CSharpCompilationOptions(OutputKind.ConsoleApplication));
 
-		// Create an instance of the source generator
-		EndpointGenerator generator = new();
-
-		// Use the Roslyn driver to run the generator
-		GeneratorDriver driver = CSharpGeneratorDriver.Create(generator);
+		GeneratorDriver driver = CSharpGeneratorDriver.Create(new EndpointGenerator());
 
 		return driver.RunGenerators(compilation);
 	}

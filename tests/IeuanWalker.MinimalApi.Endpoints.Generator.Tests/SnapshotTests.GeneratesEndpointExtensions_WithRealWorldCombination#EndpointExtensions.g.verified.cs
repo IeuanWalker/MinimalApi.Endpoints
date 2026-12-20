@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.AspNetCore.Routing;
 using System.Threading;
 using IeuanWalker.MinimalApi.Endpoints.Filters;
 using FluentValidation;
@@ -55,7 +56,7 @@ public static class EndpointExtensions
 		// GROUP: TestNamespace.ApiEndpointGroup
 		// 2 endpoints
 		// *************************************
-		RouteGroupBuilder group_apiEndpointGroup_1 = TestNamespace.ApiEndpointGroup.Configure(app);
+		RouteGroupBuilder group_apiEndpointGroup_1 = global::TestNamespace.ApiEndpointGroup.Configure(app);
 
 		// GET: /api/search
 		RouteHandlerBuilder get_Search_1 = group_apiEndpointGroup_1
@@ -85,7 +86,7 @@ public static class EndpointExtensions
 		// GROUP: TestNamespace.UsersEndpointGroup
 		// 3 endpoints
 		// ***************************************
-		RouteGroupBuilder group_usersEndpointGroup_2 = TestNamespace.UsersEndpointGroup.Configure(app);
+		RouteGroupBuilder group_usersEndpointGroup_2 = global::TestNamespace.UsersEndpointGroup.Configure(app);
 
 		// GET: /users/{id}
 		RouteHandlerBuilder get_Users_3 = group_usersEndpointGroup_2

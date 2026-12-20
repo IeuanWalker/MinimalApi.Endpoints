@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
-using ExampleApi.Infrastructure;
 using IeuanWalker.MinimalApi.Endpoints;
 using Shared;
+using SharedFeature;
 
 namespace ExampleApi.Endpoints.Validation.GetFluentValidationSharedProject;
 
@@ -11,14 +11,14 @@ public class GetFluentValidationSharedProjectEndpoint : IEndpointWithoutResponse
 	public static void Configure(RouteHandlerBuilder builder)
 	{
 		builder
-			.Group<ValidationEndpointGroup>()
+			.Group<SharedEndpointGroup>()
 			.Get("/FluentValidation/SharedProject")
-			.Version(1)
+			.WithApiVersionSet(SharedEndpointGroup.VersionSet)
+			.MapToApiVersion(2)
+			.WithName("FluentValidationSharedProject")
 			.RequestAsParameters()
 			.WithSummary("FluentValidationSharedProject");
 	}
 
-	public async Task Handle(SharedValidationTestModel request, CancellationToken ct)
-	{
-	}
+	public Task Handle(SharedValidationTestModel request, CancellationToken ct) => Task.CompletedTask;
 }

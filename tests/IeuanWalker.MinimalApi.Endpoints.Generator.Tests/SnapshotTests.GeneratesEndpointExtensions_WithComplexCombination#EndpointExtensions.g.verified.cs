@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.AspNetCore.Routing;
 using System.Threading;
 using IeuanWalker.MinimalApi.Endpoints.Filters;
 using FluentValidation;
@@ -35,7 +36,7 @@ public static class EndpointExtensions
 		// GROUP: TestNamespace.UserEndpointGroup
 		// 1 endpoints
 		// **************************************
-		RouteGroupBuilder group_userEndpointGroup_0 = TestNamespace.UserEndpointGroup.Configure(app);
+		RouteGroupBuilder group_userEndpointGroup_0 = global::TestNamespace.UserEndpointGroup.Configure(app);
 
 		// POST: /api/v1/users/
 		RouteHandlerBuilder post_Users_0 = group_userEndpointGroup_0

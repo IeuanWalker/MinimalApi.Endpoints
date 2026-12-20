@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.AspNetCore.Routing;
 using System.Threading;
 
 namespace TestAssembly;
@@ -34,7 +35,7 @@ public static class EndpointExtensions
 		// GROUP: TestNamespace.ApiEndpointGroup
 		// 1 endpoints
 		// *************************************
-		RouteGroupBuilder group_apiEndpointGroup_0 = TestNamespace.ApiEndpointGroup.Configure(app);
+		RouteGroupBuilder group_apiEndpointGroup_0 = global::TestNamespace.ApiEndpointGroup.Configure(app);
 
 		// GET: /api/{id}
 		RouteHandlerBuilder get__0 = group_apiEndpointGroup_0
@@ -50,7 +51,7 @@ public static class EndpointExtensions
 		// GROUP: TestNamespace.UsersEndpointGroup
 		// 1 endpoints
 		// ***************************************
-		RouteGroupBuilder group_usersEndpointGroup_1 = TestNamespace.UsersEndpointGroup.Configure(app);
+		RouteGroupBuilder group_usersEndpointGroup_1 = global::TestNamespace.UsersEndpointGroup.Configure(app);
 
 		// GET: /users/
 		RouteHandlerBuilder get_Users_1 = group_usersEndpointGroup_1
@@ -65,7 +66,7 @@ public static class EndpointExtensions
 		// GROUP: TestNamespace.V1EndpointGroup
 		// 1 endpoints
 		// ************************************
-		RouteGroupBuilder group_v1EndpointGroup_2 = TestNamespace.V1EndpointGroup.Configure(app);
+		RouteGroupBuilder group_v1EndpointGroup_2 = global::TestNamespace.V1EndpointGroup.Configure(app);
 
 		// GET: /v1/user/{id}
 		RouteHandlerBuilder get_User_2 = group_v1EndpointGroup_2

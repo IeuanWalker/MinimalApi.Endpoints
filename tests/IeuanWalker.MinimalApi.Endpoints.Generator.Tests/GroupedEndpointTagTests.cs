@@ -30,8 +30,7 @@ public class GroupedEndpointTagTests
 			CreateEndpoint("RootBookingEndpoint", rootPattern)
 		];
 
-		string source = TestHelper.RunGenerator([group, .. endpoints])
-			.GetRunResult().GeneratedTrees.Single().GetText(TestContext.Current.CancellationToken).ToString();
+		string source = TestHelper.GenerateExtensions([group, .. endpoints]);
 
 		string[] tags = Regex.Matches(source, """\.WithTags\("([^"]+)"\)""")
 			.Select(match => match.Groups[1].Value).ToArray();

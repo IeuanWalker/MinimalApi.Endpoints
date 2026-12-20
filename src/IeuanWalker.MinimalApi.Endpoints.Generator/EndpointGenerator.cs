@@ -10,7 +10,7 @@ using Microsoft.CodeAnalysis.Text;
 namespace IeuanWalker.MinimalApi.Endpoints.Generator;
 
 [Generator]
-public class EndpointGenerator : IIncrementalGenerator
+public partial class EndpointGenerator : IIncrementalGenerator
 {
 	static readonly DiagnosticDescriptor duplicateValidatorsDescriptor = new(
 		id: "MINAPI007",
@@ -54,31 +54,41 @@ public class EndpointGenerator : IIncrementalGenerator
 
 	public void Initialize(IncrementalGeneratorInitializationContext context)
 	{
-		// Extract type information during syntax analysis
-		IncrementalValuesProvider<TypeInfo?> typeInfos = context.SyntaxProvider
+		IncrementalValuesProvider<(TypeInfo? Info, bool Export)> local = context.SyntaxProvider
 			.CreateSyntaxProvider(
-				predicate: static (s, _) => s is TypeDeclarationSyntax tds && tds.BaseList is not null,
-				transform: static (ctx, ct) => ExtractTypeInfo(ctx, ct))
-			.Where(static typeInfo => typeInfo is not null);
+				predicate: static (s, _) => s is TypeDeclarationSyntax { BaseList: not null },
+				transform: static (ctx, ct) =>
+				{
+					TypeInfo? info = ExtractTypeInfo(ctx, ct, out bool export);
+					return (Info: info, Export: export);
+				})
+			.Where(static item => item.Info is not null);
 
-		// Collect all type information
-		IncrementalValueProvider<ImmutableArray<TypeInfo?>> collectedTypeInfos = typeInfos.Collect();
+		// Both outputs use local declarations directly, so neither callback has to run first.
+		// Internal types can participate in local registration but stay out of the public manifest.
+		IncrementalValueProvider<ImmutableArray<TypeInfo>> exports = local.Where(static item => item.Export)
+			.Select(static (item, _) => item.Info!).Collect();
+		context.RegisterSourceOutput(exports, static (spc, types) => WriteManifest(spc, types));
 
-		// Get assembly name from compilation
-		IncrementalValueProvider<string> assemblyNameProvider = context.CompilationProvider
-			.Select(static (compilation, _) => compilation.Assembly.Name.Trim());
+		IncrementalValueProvider<ImmutableArray<TypeInfo?>> types = local.Select(static (item, _) => item.Info).Collect();
+		// A referenced project can change without any local syntax changing. Read its manifest
+		// from the assembly symbols Roslyn supplies with each compilation snapshot.
+		IncrementalValueProvider<ImmutableArray<TypeInfo?>> references = context.CompilationProvider.Select(static (c, ct) => ReadManifests(c, ct));
+		IncrementalValueProvider<(string Name, bool IsLibrary)> target = context.CompilationProvider.Select(static (c, _) =>
+			(Name: c.Assembly.Name.Trim(), IsLibrary: c.Options.OutputKind == OutputKind.DynamicallyLinkedLibrary));
 
-		// Combine collected type infos with assembly name
-		IncrementalValueProvider<(ImmutableArray<TypeInfo?>, string)> combined =
-			collectedTypeInfos.Combine(assemblyNameProvider);
-
-		// Generate source output
-		context.RegisterSourceOutput(combined,
-			static (spc, source) => Execute(source.Item1, source.Item2, spc));
+		// Types - current assembly, References - manifests from referenced assemblies, Target - current assembly name and library flag
+		context.RegisterSourceOutput(types.Combine(references).Combine(target), static (spc, input) =>
+		{
+			((ImmutableArray<TypeInfo?> localTypes, ImmutableArray<TypeInfo?> imported), (string? assemblyName, bool isLibrary)) = input;
+			// Resolve groups and validators after merging, since each may live in a different project.
+			Execute(localTypes.AddRange(imported), assemblyName, spc, isLibrary);
+		});
 	}
 
-	static TypeInfo? ExtractTypeInfo(GeneratorSyntaxContext context, CancellationToken cancellationToken)
+	static TypeInfo? ExtractTypeInfo(GeneratorSyntaxContext context, CancellationToken cancellationToken, out bool export)
 	{
+		export = false;
 		if (context.Node is not TypeDeclarationSyntax typeDeclaration)
 		{
 			return null;
@@ -87,41 +97,22 @@ public class EndpointGenerator : IIncrementalGenerator
 		SemanticModel semanticModel = context.SemanticModel;
 		INamedTypeSymbol? typeSymbol = semanticModel.GetDeclaredSymbol(typeDeclaration, cancellationToken);
 
-		if (typeSymbol is null || typeSymbol.IsAbstract)
+		if (typeSymbol is null || typeSymbol.IsAbstract || typeSymbol.IsGenericType)
 		{
 			return null;
 		}
 
+		export = IsPublic(typeSymbol);
 		Compilation compilation = semanticModel.Compilation;
 
 		List<DiagnosticInfo> diagnostics = [];
 		CachableLocation location = CachableLocation.FromLocation(typeDeclaration.GetLocation());
 		string typeName = typeSymbol.ToDisplayString();
 
-		// Check if this is a validator
-		INamedTypeSymbol validatorSymbol = compilation.GetTypeByMetadataName(fullValidator)!;
-		bool isValidator = typeSymbol.InheritsFromValidatorBase(validatorSymbol);
-		if (isValidator)
+		TypeInfo? validator = GetValidator(compilation, typeSymbol, location);
+		if (validator is not null)
 		{
-			ITypeSymbol? validatedType = typeSymbol.GetValidatedTypeFromValidator(validatorSymbol);
-			string? validatedTypeName = validatedType?.ToDisplayString();
-			if (validatedTypeName is not null)
-			{
-				return new ValidatorInfo(typeName, validatedTypeName, location, [.. diagnostics]);
-			}
-		}
-
-		// Check if this is an AbstractValidator from FluentValidation
-		INamedTypeSymbol abstractValidatorSymbol = compilation.GetTypeByMetadataName(fullAbstractValidator)!;
-		bool isAbstractValidator = typeSymbol.InheritsFromValidatorBase(abstractValidatorSymbol);
-		if (isAbstractValidator)
-		{
-			ITypeSymbol? validatedType = typeSymbol.GetValidatedTypeFromValidator(abstractValidatorSymbol);
-			string? validatedTypeName = validatedType?.ToDisplayString();
-			if (validatedTypeName is not null)
-			{
-				return new AbstractValidatorInfo(typeName, validatedTypeName, location, [.. diagnostics]);
-			}
+			return validator;
 		}
 
 		// Check if this is an endpoint group
@@ -160,6 +151,26 @@ public class EndpointGenerator : IIncrementalGenerator
 			return null;
 		}
 
+		(string? requestTypeName, string? responseTypeName, bool responseIsNullable) = GetSignature(compilation, typeSymbol);
+
+		return new EndpointInfo(
+			typeName,
+			verbAndPattern.Value.verb,
+			verbAndPattern.Value.pattern,
+			typeDeclaration.GetWithName(),
+			typeDeclaration.GetTags(),
+			typeDeclaration.GetGroup(endpointGroupSymbol, semanticModel, diagnostics),
+			requestTypeName,
+			typeDeclaration.GetRequestTypeAndName(diagnostics),
+			typeDeclaration.DontValidate(),
+			responseTypeName,
+			location,
+			diagnostics,
+			responseIsNullable);
+	}
+
+	static (string? Request, string? Response, bool Nullable) GetSignature(Compilation compilation, INamedTypeSymbol typeSymbol)
+	{
 		INamedTypeSymbol endpointWithRequestAndResponseSymbol = compilation.GetTypeByMetadataName(fullIEndpointWithRequestAndResponse)!;
 		INamedTypeSymbol endpointWithoutRequestSymbol = compilation.GetTypeByMetadataName(fullIEndpointWithoutRequest)!;
 		INamedTypeSymbol endpointWithoutResponseSymbol = compilation.GetTypeByMetadataName(fullIEndpointWithoutResponse)!;
@@ -188,20 +199,7 @@ public class EndpointGenerator : IIncrementalGenerator
 			}
 		}
 
-		return new EndpointInfo(
-			typeName,
-			verbAndPattern.Value.verb,
-			verbAndPattern.Value.pattern,
-			typeDeclaration.GetWithName(),
-			typeDeclaration.GetTags(),
-			typeDeclaration.GetGroup(endpointGroupSymbol, semanticModel, diagnostics),
-			requestTypeName,
-			typeDeclaration.GetRequestTypeAndName(diagnostics),
-			typeDeclaration.DontValidate(),
-			responseTypeName,
-			location,
-			diagnostics,
-			responseIsNullable);
+		return (requestTypeName, responseTypeName, responseIsNullable);
 	}
 
 	static bool IsNullableResponse(ITypeSymbol responseType)
@@ -210,12 +208,20 @@ public class EndpointGenerator : IIncrementalGenerator
 			responseType is INamedTypeSymbol namedType && namedType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
 	}
 
-	static void Execute(ImmutableArray<TypeInfo?> typeInfos, string assemblyName, SourceProductionContext context)
+	static void Execute(ImmutableArray<TypeInfo?> typeInfos, string assemblyName, SourceProductionContext context, bool isLibrary)
 	{
 		List<EndpointInfo> allEndpoints = [.. typeInfos.OfType<EndpointInfo>()];
 		List<EndpointGroupInfo> allEndpointGroups = [.. typeInfos.OfType<EndpointGroupInfo>()];
 		List<ValidatorInfo> allValidators = [.. typeInfos.OfType<ValidatorInfo>()];
 		List<AbstractValidatorInfo> allAbstractValidators = [.. typeInfos.OfType<AbstractValidatorInfo>()];
+
+		// Never silently map a grouped endpoint at the root when its module lacks metadata.
+		HashSet<string> groups = new(allEndpointGroups.Select(g => g.TypeName), StringComparer.Ordinal);
+		foreach (EndpointInfo endpoint in allEndpoints.Where(e => e.Group is not null && !groups.Contains(e.Group)).ToArray())
+		{
+			context.ReportDiagnostic(Diagnostic.Create(missingGroup, endpoint.Location.ToLocation(), endpoint.Group, endpoint.TypeName));
+			allEndpoints.Remove(endpoint);
+		}
 
 		// Report diagnostics
 		foreach (DiagnosticInfo diagnosticInfo in typeInfos.Where(x => x is not null).SelectMany(x => x?.Diagnostics))
@@ -230,13 +236,13 @@ public class EndpointGenerator : IIncrementalGenerator
 			context.ReportDiagnostic(Diagnostic.Create(descriptor, diagnosticInfo.Location.ToLocation(), diagnosticInfo.MessageArgs));
 		}
 
-		// Check for unused groups
+		// A library may supply groups solely for use by another project.
 		IEnumerable<string?> usedGroups = allEndpoints
 			.Select(e => e.Group)
 			.Where(g => g is not null)
 			.Distinct();
 
-		foreach (EndpointGroupInfo group in allEndpointGroups.Where(g => !usedGroups.Contains(g.TypeName)))
+		foreach (EndpointGroupInfo group in allEndpointGroups.Where(g => !isLibrary && !usedGroups.Contains(g.TypeName)))
 		{
 			context.ReportDiagnostic(Diagnostic.Create(
 					unusedGroupDescriptor,
@@ -300,13 +306,14 @@ public class EndpointGenerator : IIncrementalGenerator
 		using IndentedTextBuilder builder = new();
 		string sanitisedAssemblyName = assemblyName?.Sanitize(string.Empty) ?? "Assembly";
 
-		IGrouping<string?, EndpointInfo>[] groupedEndpoints = endpointClasses
+		// Generated identifiers use a running endpoint index. Keep both group and endpoint
+		// order stable across builds, even when Roslyn supplies files or references in a different order.
+		IGrouping<string?, EndpointInfo>[] groupedEndpoints = [.. endpointClasses
 			.OrderBy(x => x.HttpVerb)
 			.ThenBy(x => x.RoutePattern, StringComparer.Ordinal)
 			.ThenBy(x => x.TypeName, StringComparer.Ordinal)
 			.GroupBy(x => x.Group)
-			.OrderBy(x => x.Key, StringComparer.Ordinal)
-			.ToArray();
+			.OrderBy(x => x.Key, StringComparer.Ordinal)];
 
 		builder.AppendLine("""
 			  // <auto-generated>
@@ -319,6 +326,7 @@ public class EndpointGenerator : IIncrementalGenerator
 			  using Microsoft.AspNetCore.Mvc;
 			  using Microsoft.Extensions.DependencyInjection;
 			  using Microsoft.Extensions.Hosting;
+			  using Microsoft.AspNetCore.Routing;
 			  using System.Threading;
 			  """);
 
@@ -343,6 +351,8 @@ public class EndpointGenerator : IIncrementalGenerator
 			builder.AppendLine($"public static IHostApplicationBuilder AddEndpointsFrom{sanitisedAssemblyName}(this IHostApplicationBuilder builder)");
 			using (builder.AppendBlock())
 			{
+				// Remove each validator after its first registration. Keep the original list intact
+				// so every endpoint sharing the request model still gets its validation filter.
 				List<ValidatorInfo> validatorsCopy = [.. validators];
 
 				foreach (IGrouping<string?, EndpointInfo> group in groupedEndpoints)
@@ -404,7 +414,8 @@ public class EndpointGenerator : IIncrementalGenerator
 						builder.AppendLine($"// GROUP: {group.TypeName}");
 						builder.AppendLine($"// {endpointGroup.Count()} endpoints");
 						builder.AppendLine($"// {new string('*', group.TypeName.Length + 7)}");
-						builder.AppendLine($"RouteGroupBuilder {groupName} = {group.TypeName}.Configure(app);");
+						// Class libraries may lack the Web SDK's implicit Microsoft.AspNetCore.Routing import.
+						builder.AppendLine($"RouteGroupBuilder {groupName} = global::{group.TypeName}.Configure(app);");
 						builder.AppendEmptyLine();
 
 						foreach (EndpointInfo endpoint in endpointGroup)
