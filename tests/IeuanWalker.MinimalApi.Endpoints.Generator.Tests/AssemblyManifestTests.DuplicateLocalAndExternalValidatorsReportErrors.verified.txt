@@ -1,0 +1,42 @@
+﻿{
+  Diagnostics: [
+    {
+      Message: The endpoint group 'Contracts.BookingGroup' is defined but not used by any endpoints. Remove this group or assign it to an endpoint.,
+      Severity: Warning,
+      WarningLevel: 1,
+      Descriptor: {
+        Id: MINAPI006,
+        Title: Unused Endpoint Group,
+        MessageFormat: The endpoint group '{0}' is defined but not used by any endpoints. Remove this group or assign it to an endpoint.,
+        Category: Map group,
+        DefaultSeverity: Warning,
+        IsEnabledByDefault: true
+      }
+    },
+    {
+      Location: : (7,0)-(7,62),
+      Message: Multiple validators found for the model type 'Contracts.Request'. Only one validator per model type is allowed. Remove this validator or the other conflicting validators for the same model type.,
+      Severity: Error,
+      Descriptor: {
+        Id: MINAPI007,
+        Title: Duplicate Validator,
+        MessageFormat: Multiple validators found for the model type '{0}'. Only one validator per model type is allowed. Remove this validator or the other conflicting validators for the same model type.,
+        Category: Validation,
+        DefaultSeverity: Error,
+        IsEnabledByDefault: true
+      }
+    },
+    {
+      Message: Multiple validators found for the model type 'Contracts.Request'. Only one validator per model type is allowed. Remove this validator or the other conflicting validators for the same model type.,
+      Severity: Error,
+      Descriptor: {
+        Id: MINAPI007,
+        Title: Duplicate Validator,
+        MessageFormat: Multiple validators found for the model type '{0}'. Only one validator per model type is allowed. Remove this validator or the other conflicting validators for the same model type.,
+        Category: Validation,
+        DefaultSeverity: Error,
+        IsEnabledByDefault: true
+      }
+    }
+  ]
+}

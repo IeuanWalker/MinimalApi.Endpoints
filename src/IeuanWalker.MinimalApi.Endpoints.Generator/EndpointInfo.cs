@@ -93,4 +93,5 @@ public sealed class EndpointInfo : TypeInfo
 	public string? ResponseType { get; }
 	public bool ResponseIsNullable { get; }
 	public bool DisableValidation { get; }
+	internal bool HasInternalValidator { get; set; }
 }

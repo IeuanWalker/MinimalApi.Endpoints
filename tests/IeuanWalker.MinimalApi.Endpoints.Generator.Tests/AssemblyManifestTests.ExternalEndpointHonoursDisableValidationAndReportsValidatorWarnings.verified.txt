@@ -1,0 +1,31 @@
+﻿{
+  Diagnostics: [
+    {
+      Message: The endpoint 'Bookings.Create' is calling 'DisableValidation', but a validator for its request type 'Contracts.Request' exists. Either remove the validator or remove `DisableValidation` from the endpoint.,
+      Severity: Warning,
+      WarningLevel: 1,
+      Descriptor: {
+        Id: MINAPI008,
+        Title: Validator on DisableValidation Endpoint,
+        MessageFormat: The endpoint '{0}' is calling 'DisableValidation', but a validator for its request type '{1}' exists. Either remove the validator or remove `DisableValidation` from the endpoint.,
+        Category: Validation,
+        DefaultSeverity: Warning,
+        IsEnabledByDefault: true
+      }
+    },
+    {
+      Location: : (7,0)-(7,85),
+      Message: The abstract validator Local.Unregistered, is used for the request model Contracts.Request. This validator isn't automatically registered and validation will not be applied to the endpoint. Please inherit from Validator and not AbstractValidator.,
+      Severity: Warning,
+      WarningLevel: 1,
+      Descriptor: {
+        Id: MINAPI009,
+        Title: Using FluentValidation abstract validator on request type,
+        MessageFormat: The abstract validator {0}, is used for the request model {1}. This validator isn't automatically registered and validation will not be applied to the endpoint. Please inherit from Validator and not AbstractValidator.,
+        Category: Validation,
+        DefaultSeverity: Warning,
+        IsEnabledByDefault: true
+      }
+    }
+  ]
+}

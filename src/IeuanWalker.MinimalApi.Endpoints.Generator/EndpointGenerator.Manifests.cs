@@ -23,6 +23,11 @@ public partial class EndpointGenerator
 		"Assembly '{0}' uses endpoint manifest version {1}. Rebuild the host and feature with compatible generator versions.",
 		"Endpoint discovery", DiagnosticSeverity.Error, true);
 
+	static readonly DiagnosticDescriptor missingExportedValidator = new(
+		"MINAPI013", "Referenced endpoint loses request validation",
+		"Endpoint '{0}' will be mapped without a FluentValidationFilter because its validator for '{1}' is internal. Make the validator public or provide a matching Validator<T> in the consuming project.",
+		"Validation", DiagnosticSeverity.Warning, true);
+
 	static bool IsPublic(INamedTypeSymbol type)
 	{
 		// A public nested type still requires an accessible, closed containing type in the host.
@@ -56,7 +61,7 @@ public partial class EndpointGenerator
 
 	// Each assembly describes only its own declarations. Re-exporting imports would duplicate
 	// a shared library's entries when several feature projects reference it.
-	static void WriteManifest(SourceProductionContext context, ImmutableArray<TypeInfo> types)
+	static void WriteManifest(SourceProductionContext context, ImmutableArray<TypeInfo> types, ImmutableArray<string> internalValidatorModels)
 	{
 		StringBuilder source = new();
 		foreach (TypeInfo type in types.OrderBy(t => t.TypeName, StringComparer.Ordinal))
@@ -94,6 +99,10 @@ public partial class EndpointGenerator
 				if (endpoint.DisableValidation)
 				{
 					source.Append(", DisableValidation = true");
+				}
+				else if (endpoint.RequestType is not null && internalValidatorModels.Contains(endpoint.RequestType))
+				{
+					source.Append(", HasInternalValidator = true");
 				}
 				if (endpoint.ResponseIsNullable)
 				{
@@ -211,6 +220,9 @@ public partial class EndpointGenerator
 		(string? Request, string? Response, bool Nullable) signature = GetSignature(compilation, type);
 		return new EndpointInfo(name, method, pattern, Text("WithName"), Text("WithTags"),
 			(Value("Group") as INamedTypeSymbol)?.ToDisplayString(), signature.Request, binding,
-			Value("DisableValidation") is true, signature.Response, default, [], Value("ResponseIsNullable") is true);
+			Value("DisableValidation") is true, signature.Response, default, [], Value("ResponseIsNullable") is true)
+		{
+			HasInternalValidator = Value("HasInternalValidator") is true
+		};
 	}
 }

@@ -1,0 +1,16 @@
+﻿{
+  Diagnostics: [
+    {
+      Message: Assembly 'Future' uses endpoint manifest version 99. Rebuild the host and feature with compatible generator versions.,
+      Severity: Error,
+      Descriptor: {
+        Id: MINAPI012,
+        Title: Unsupported endpoint manifest,
+        MessageFormat: Assembly '{0}' uses endpoint manifest version {1}. Rebuild the host and feature with compatible generator versions.,
+        Category: Endpoint discovery,
+        DefaultSeverity: Error,
+        IsEnabledByDefault: true
+      }
+    }
+  ]
+}

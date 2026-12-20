@@ -1,0 +1,17 @@
+﻿{
+  Diagnostics: [
+    {
+      Message: Endpoint 'Contracts.Create' will be mapped without a FluentValidationFilter because its validator for 'Contracts.Request' is internal. Make the validator public or provide a matching Validator<T> in the consuming project.,
+      Severity: Warning,
+      WarningLevel: 1,
+      Descriptor: {
+        Id: MINAPI013,
+        Title: Referenced endpoint loses request validation,
+        MessageFormat: Endpoint '{0}' will be mapped without a FluentValidationFilter because its validator for '{1}' is internal. Make the validator public or provide a matching Validator<T> in the consuming project.,
+        Category: Validation,
+        DefaultSeverity: Warning,
+        IsEnabledByDefault: true
+      }
+    }
+  ]
+}

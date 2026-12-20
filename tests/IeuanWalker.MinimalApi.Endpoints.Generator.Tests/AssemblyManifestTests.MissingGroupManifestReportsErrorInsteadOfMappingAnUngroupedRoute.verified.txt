@@ -1,0 +1,17 @@
+﻿{
+  Diagnostics: [
+    {
+      Location: : (7,0)-(14,1),
+      Message: Group 'Contracts.BookingGroup' used by 'Bookings.Create' is unavailable. Make the group public and build its project with the endpoint generator.,
+      Severity: Error,
+      Descriptor: {
+        Id: MINAPI011,
+        Title: Missing endpoint group metadata,
+        MessageFormat: Group '{0}' used by '{1}' is unavailable. Make the group public and build its project with the endpoint generator.,
+        Category: Map group,
+        DefaultSeverity: Error,
+        IsEnabledByDefault: true
+      }
+    }
+  ]
+}

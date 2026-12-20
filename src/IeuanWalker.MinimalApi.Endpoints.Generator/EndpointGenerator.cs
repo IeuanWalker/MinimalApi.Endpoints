@@ -68,7 +68,11 @@ public partial class EndpointGenerator : IIncrementalGenerator
 		// Internal types can participate in local registration but stay out of the public manifest.
 		IncrementalValueProvider<ImmutableArray<TypeInfo>> exports = local.Where(static item => item.Export)
 			.Select(static (item, _) => item.Info!).Collect();
-		context.RegisterSourceOutput(exports, static (spc, types) => WriteManifest(spc, types));
+		// Record the affected request models without exposing internal validator types.
+		var internalValidatorModels = local.Where(static item => !item.Export && item.Info is ValidatorInfo)
+			.Select(static (item, _) => ((ValidatorInfo)item.Info!).ValidatedTypeName).Collect();
+		context.RegisterSourceOutput(exports.Combine(internalValidatorModels),
+			static (spc, input) => WriteManifest(spc, input.Left, input.Right));
 
 		IncrementalValueProvider<ImmutableArray<TypeInfo?>> types = local.Select(static (item, _) => item.Info).Collect();
 		// A referenced project can change without any local syntax changing. Read its manifest
@@ -262,6 +266,15 @@ public partial class EndpointGenerator : IIncrementalGenerator
 					duplicateValidatorsDescriptor,
 					validator.Location.ToLocation(),
 					validator.ValidatedTypeName));
+			}
+		}
+
+		// A host can supply its own validator, so check after resolving all references.
+		foreach (EndpointInfo endpoint in allEndpoints.Where(e => e.HasInternalValidator && !e.DisableValidation && e.RequestType is not null))
+		{
+			if (!allValidators.Any(v => v.ValidatedTypeName == endpoint.RequestType))
+			{
+				context.ReportDiagnostic(Diagnostic.Create(missingExportedValidator, endpoint.Location.ToLocation(), endpoint.TypeName, endpoint.RequestType));
 			}
 		}
 
