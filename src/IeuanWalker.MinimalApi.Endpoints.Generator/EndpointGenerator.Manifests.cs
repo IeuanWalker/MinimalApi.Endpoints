@@ -25,8 +25,8 @@ public partial class EndpointGenerator
 
 	static readonly DiagnosticDescriptor missingExportedValidator = new(
 		"MINAPI013", "Referenced endpoint loses request validation",
-		"Endpoint '{0}' will be mapped without a FluentValidationFilter because its validator for '{1}' is internal. Make the validator public or provide a matching Validator<T> in the consuming project.",
-		"Validation", DiagnosticSeverity.Warning, true);
+		"Endpoint '{0}' would be mapped without a FluentValidationFilter because its validator for '{1}' is internal. Make the validator public or provide a matching Validator<T> in the consuming project.",
+		"Validation", DiagnosticSeverity.Error, true);
 
 	static readonly DiagnosticDescriptor conflictingType = new(
 		"MINAPI014", "Conflicting type names across assemblies",

@@ -56,7 +56,7 @@ public class AssemblyManifestTests
 	}
 
 	[Fact]
-	public Task HostWarnsWhenAnExportedEndpointLosesItsInternalValidator()
+	public Task HostFailsWhenAnExportedEndpointLosesItsInternalValidator()
 	{
 		string source = FeatureWithValidator("internal");
 		(Compilation Output, GeneratorDriver Driver, string? Extensions) library = Generate("Feature", source);
@@ -65,6 +65,8 @@ public class AssemblyManifestTests
 
 		MetadataReference reference = EmitReference(library.Output);
 		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", "", reference);
+		host.Driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI013").Severity.ShouldBe(DiagnosticSeverity.Error);
+
 		(Compilation Output, GeneratorDriver Driver, string? Extensions) replacement = Generate("Host", "internal class HostValidator : Validator<Contracts.Request> { }", reference);
 		replacement.Driver.GetRunResult().Diagnostics.ShouldNotContain(d => d.Id == "MINAPI013");
 		replacement.Extensions!.ShouldContain("FluentValidationFilter<global::Contracts.Request>");
@@ -74,7 +76,7 @@ public class AssemblyManifestTests
 	[Theory]
 	[InlineData("public", "")]
 	[InlineData("internal", ".DisableValidation()")]
-	public Task HostDoesNotWarnWhenValidatorIsPublicOrValidationIsDisabled(string accessibility, string option)
+	public Task HostBuildsWhenValidatorIsPublicOrValidationIsDisabled(string accessibility, string option)
 	{
 		string source = FeatureWithValidator(accessibility, option);
 		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", "", CompileLibrary("Feature", source));
