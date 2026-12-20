@@ -44,6 +44,11 @@ public partial class EndpointGenerator : IIncrementalGenerator
 		defaultSeverity: DiagnosticSeverity.Warning,
 		isEnabledByDefault: true);
 
+	static readonly DiagnosticDescriptor excludedLibraryEndpoint = new(
+		"MINAPI015", "Library endpoint excluded from registration",
+		"The host cannot register endpoint '{0}' because it is not publicly accessible. Make the endpoint and any containing types public.",
+		"Endpoint discovery", DiagnosticSeverity.Warning, true);
+
 	const string fullValidator = "IeuanWalker.MinimalApi.Endpoints.Validator`1";
 	const string fullIEndpointGroup = "IeuanWalker.MinimalApi.Endpoints.IEndpointGroup";
 	const string fullIEndpointBase = "IeuanWalker.MinimalApi.Endpoints.IEndpointBase";
@@ -85,6 +90,17 @@ public partial class EndpointGenerator : IIncrementalGenerator
 			.WithComparer(TypeInfoSequenceComparer.Instance);
 		IncrementalValueProvider<(string Name, bool IsLibrary)> target = context.CompilationProvider.Select(static (c, _) =>
 			(Name: c.Assembly.Name.Trim(), IsLibrary: IsLibrary(c)));
+
+		// Only the declaring library can point to endpoints omitted from its manifest.
+		IncrementalValuesProvider<(string TypeName, CachableLocation Location)> excludedEndpoints = local.Where(static item => !item.Export && item.Info is EndpointInfo)
+			.Select(static (item, _) => (item.Info!.TypeName, item.Info.Location));
+		context.RegisterSourceOutput(excludedEndpoints.Combine(target), static (spc, input) =>
+		{
+			if (input.Right.IsLibrary)
+			{
+				spc.ReportDiagnostic(Diagnostic.Create(excludedLibraryEndpoint, input.Left.Location.ToLocation(), input.Left.TypeName));
+			}
+		});
 
 		context.RegisterSourceOutput(types.Combine(references).Combine(target).WithTrackingName("EndpointRegistration"), static (spc, input) =>
 		{

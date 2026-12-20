@@ -359,6 +359,9 @@ public class AssemblyManifestTests
 			}
 			""", contracts);
 
+		Diagnostic warning = result.Driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI015");
+		warning.Severity.ShouldBe(DiagnosticSeverity.Warning);
+		warning.GetMessage().ShouldContain("Bookings.Secret");
 		return Verify(result.Driver);
 	}
 
