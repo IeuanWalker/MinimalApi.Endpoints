@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.AspNetCore.Routing;
 using System.Threading;
 using IeuanWalker.MinimalApi.Endpoints.Filters;
 using FluentValidation;
@@ -19,8 +20,7 @@ namespace TestAssembly;
 
 public static class EndpointExtensions
 {
-	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder) => builder.AddEndpointsFromTestAssembly();
-	public static IHostApplicationBuilder AddEndpointsFromTestAssembly(this IHostApplicationBuilder builder)
+	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
 		builder.Services.AddScoped<global::TestNamespace.HealthCheckEndpoint>();
 		builder.Services.AddSingleton<IValidator<global::TestNamespace.SearchUsersRequest>, global::TestNamespace.SearchUsersRequestValidator>();
@@ -35,8 +35,7 @@ public static class EndpointExtensions
 		return builder;
 	}
 
-	public static WebApplication MapEndpoints(this WebApplication app) => app.MapEndpointsFromTestAssembly();
-	public static WebApplication MapEndpointsFromTestAssembly(this WebApplication app)
+	public static WebApplication MapEndpoints(this WebApplication app)
 	{
 		// *********************
 		// Not grouped endpoints
@@ -55,7 +54,7 @@ public static class EndpointExtensions
 		// GROUP: TestNamespace.ApiEndpointGroup
 		// 2 endpoints
 		// *************************************
-		RouteGroupBuilder group_apiEndpointGroup_1 = TestNamespace.ApiEndpointGroup.Configure(app);
+		RouteGroupBuilder group_apiEndpointGroup_1 = global::TestNamespace.ApiEndpointGroup.Configure(app);
 
 		// GET: /api/search
 		RouteHandlerBuilder get_Search_1 = group_apiEndpointGroup_1
@@ -85,7 +84,7 @@ public static class EndpointExtensions
 		// GROUP: TestNamespace.UsersEndpointGroup
 		// 3 endpoints
 		// ***************************************
-		RouteGroupBuilder group_usersEndpointGroup_2 = TestNamespace.UsersEndpointGroup.Configure(app);
+		RouteGroupBuilder group_usersEndpointGroup_2 = global::TestNamespace.UsersEndpointGroup.Configure(app);
 
 		// GET: /users/{id}
 		RouteHandlerBuilder get_Users_3 = group_usersEndpointGroup_2

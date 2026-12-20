@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.AspNetCore.Routing;
 using System.Threading;
 using IeuanWalker.MinimalApi.Endpoints.Filters;
 using FluentValidation;
@@ -19,8 +20,7 @@ namespace TestAssembly;
 
 public static class EndpointExtensions
 {
-	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder) => builder.AddEndpointsFromTestAssembly();
-	public static IHostApplicationBuilder AddEndpointsFromTestAssembly(this IHostApplicationBuilder builder)
+	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
 		builder.Services.AddSingleton<IValidator<global::TestNamespace.CreateUserRequest>, global::TestNamespace.CreateUserRequestValidator>();
 		builder.Services.AddScoped<global::TestNamespace.CreateUserEndpoint>();
@@ -28,14 +28,13 @@ public static class EndpointExtensions
 		return builder;
 	}
 
-	public static WebApplication MapEndpoints(this WebApplication app) => app.MapEndpointsFromTestAssembly();
-	public static WebApplication MapEndpointsFromTestAssembly(this WebApplication app)
+	public static WebApplication MapEndpoints(this WebApplication app)
 	{
 		// **************************************
 		// GROUP: TestNamespace.UserEndpointGroup
 		// 1 endpoints
 		// **************************************
-		RouteGroupBuilder group_userEndpointGroup_0 = TestNamespace.UserEndpointGroup.Configure(app);
+		RouteGroupBuilder group_userEndpointGroup_0 = global::TestNamespace.UserEndpointGroup.Configure(app);
 
 		// POST: /api/v1/users/
 		RouteHandlerBuilder post_Users_0 = group_userEndpointGroup_0

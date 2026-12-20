@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.AspNetCore.Routing;
 using System.Threading;
 
 namespace TestAssembly;
@@ -17,22 +18,20 @@ namespace TestAssembly;
 
 public static class EndpointExtensions
 {
-	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder) => builder.AddEndpointsFromTestAssembly();
-	public static IHostApplicationBuilder AddEndpointsFromTestAssembly(this IHostApplicationBuilder builder)
+	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
 		builder.Services.AddScoped<global::TestNamespace.GetUserByIdEndpoint>();
 
 		return builder;
 	}
 
-	public static WebApplication MapEndpoints(this WebApplication app) => app.MapEndpointsFromTestAssembly();
-	public static WebApplication MapEndpointsFromTestAssembly(this WebApplication app)
+	public static WebApplication MapEndpoints(this WebApplication app)
 	{
 		// **************************************
 		// GROUP: TestNamespace.UserEndpointGroup
 		// 1 endpoints
 		// **************************************
-		RouteGroupBuilder group_userEndpointGroup_0 = TestNamespace.UserEndpointGroup.Configure(app);
+		RouteGroupBuilder group_userEndpointGroup_0 = global::TestNamespace.UserEndpointGroup.Configure(app);
 
 		// GET: /api/v1/users/{id}
 		RouteHandlerBuilder get_Users_0 = group_userEndpointGroup_0

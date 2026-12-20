@@ -18,14 +18,19 @@ public class TypeInfo
 
 public sealed class ValidatorInfo : TypeInfo
 {
-	public ValidatorInfo(string typeName, string validatedTypeName, CachableLocation location, List<DiagnosticInfo> diagnostics)
+	public ValidatorInfo(string typeName, string validatedTypeName, string assemblyName, CachableLocation location, List<DiagnosticInfo> diagnostics)
 		: base(typeName, location, diagnostics)
 	{
 		ValidatedTypeName = validatedTypeName;
+		AssemblyName = assemblyName;
 	}
 
+	public string AssemblyName { get; }
 	public string ValidatedTypeName { get; }
+	internal string? ManifestModel { get; set; }
 }
+
+sealed class InternalValidatorModelInfo(string model) : TypeInfo(model, default, []);
 
 public sealed class AbstractValidatorInfo : TypeInfo
 {

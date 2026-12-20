@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.AspNetCore.Routing;
 using System.Threading;
 
 namespace TestAssembly;
@@ -17,8 +18,7 @@ namespace TestAssembly;
 
 public static class EndpointExtensions
 {
-	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder) => builder.AddEndpointsFromTestAssembly();
-	public static IHostApplicationBuilder AddEndpointsFromTestAssembly(this IHostApplicationBuilder builder)
+	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
 		builder.Services.AddScoped<global::TestNamespace.GetUserEndpoint>();
 		builder.Services.AddScoped<global::TestNamespace.GetAllUsersEndpoint>();
@@ -26,14 +26,13 @@ public static class EndpointExtensions
 		return builder;
 	}
 
-	public static WebApplication MapEndpoints(this WebApplication app) => app.MapEndpointsFromTestAssembly();
-	public static WebApplication MapEndpointsFromTestAssembly(this WebApplication app)
+	public static WebApplication MapEndpoints(this WebApplication app)
 	{
 		// *************************************
 		// GROUP: TestNamespace.ApiEndpointGroup
 		// 1 endpoints
 		// *************************************
-		RouteGroupBuilder group_apiEndpointGroup_0 = TestNamespace.ApiEndpointGroup.Configure(app);
+		RouteGroupBuilder group_apiEndpointGroup_0 = global::TestNamespace.ApiEndpointGroup.Configure(app);
 
 		// GET: /api/{id}
 		RouteHandlerBuilder get__0 = group_apiEndpointGroup_0
@@ -49,7 +48,7 @@ public static class EndpointExtensions
 		// GROUP: TestNamespace.UsersEndpointGroup
 		// 1 endpoints
 		// ***************************************
-		RouteGroupBuilder group_usersEndpointGroup_1 = TestNamespace.UsersEndpointGroup.Configure(app);
+		RouteGroupBuilder group_usersEndpointGroup_1 = global::TestNamespace.UsersEndpointGroup.Configure(app);
 
 		// GET: /users/
 		RouteHandlerBuilder get_Users_1 = group_usersEndpointGroup_1

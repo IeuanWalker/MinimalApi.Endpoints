@@ -1,0 +1,17 @@
+﻿{
+  Diagnostics: [
+    {
+      Location: : (7,34)-(7,41),
+      Message: Type 'Contracts.Request' is defined in multiple assemblies: Feature, Host. Rename the type or change its namespace so generated endpoint registrations can reference it unambiguously.,
+      Severity: Error,
+      Descriptor: {
+        Id: MINAPI014,
+        Title: Conflicting type names across assemblies,
+        MessageFormat: Type '{0}' is defined in multiple assemblies: {1}. Rename the type or change its namespace so generated endpoint registrations can reference it unambiguously.,
+        Category: Endpoint discovery,
+        DefaultSeverity: Error,
+        IsEnabledByDefault: true
+      }
+    }
+  ]
+}

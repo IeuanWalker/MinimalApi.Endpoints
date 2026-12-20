@@ -1,0 +1,17 @@
+﻿{
+  Diagnostics: [
+    {
+      Location: : (6,11)-(6,45),
+      Message: Cannot include endpoints from 'Plain'. Select a type from a referenced assembly built with the endpoint generator and a public endpoint.,
+      Severity: Error,
+      Descriptor: {
+        Id: MINAPI016,
+        Title: Included assembly has no endpoint manifest,
+        MessageFormat: Cannot include endpoints from '{0}'. Select a type from a referenced assembly built with the endpoint generator and a public endpoint.,
+        Category: Endpoint discovery,
+        DefaultSeverity: Error,
+        IsEnabledByDefault: true
+      }
+    }
+  ]
+}

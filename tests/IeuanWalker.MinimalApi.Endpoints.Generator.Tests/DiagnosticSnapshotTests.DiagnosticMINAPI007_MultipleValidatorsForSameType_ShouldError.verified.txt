@@ -2,12 +2,12 @@
   Diagnostics: [
     {
       Location: : (22,1)-(28,2),
-      Message: Multiple validators found for the model type 'TestNamespace.CreateRequest'. Only one validator per model type is allowed. Remove this validator or the other conflicting validators for the same model type.,
+      Message: Multiple validators found for 'TestNamespace.CreateRequest': 'TestNamespace.CreateRequestValidatorA' (assembly 'TestAssembly'), 'TestNamespace.CreateRequestValidatorB' (assembly 'TestAssembly'). Keep only one validator for this model.,
       Severity: Error,
       Descriptor: {
         Id: MINAPI007,
         Title: Duplicate Validator,
-        MessageFormat: Multiple validators found for the model type '{0}'. Only one validator per model type is allowed. Remove this validator or the other conflicting validators for the same model type.,
+        MessageFormat: Multiple validators found for '{0}': {1}. Keep only one validator for this model.,
         Category: Validation,
         DefaultSeverity: Error,
         IsEnabledByDefault: true
@@ -15,12 +15,12 @@
     },
     {
       Location: : (30,1)-(36,2),
-      Message: Multiple validators found for the model type 'TestNamespace.CreateRequest'. Only one validator per model type is allowed. Remove this validator or the other conflicting validators for the same model type.,
+      Message: Multiple validators found for 'TestNamespace.CreateRequest': 'TestNamespace.CreateRequestValidatorA' (assembly 'TestAssembly'), 'TestNamespace.CreateRequestValidatorB' (assembly 'TestAssembly'). Keep only one validator for this model.,
       Severity: Error,
       Descriptor: {
         Id: MINAPI007,
         Title: Duplicate Validator,
-        MessageFormat: Multiple validators found for the model type '{0}'. Only one validator per model type is allowed. Remove this validator or the other conflicting validators for the same model type.,
+        MessageFormat: Multiple validators found for '{0}': {1}. Keep only one validator for this model.,
         Category: Validation,
         DefaultSeverity: Error,
         IsEnabledByDefault: true

@@ -30,7 +30,7 @@ public readonly struct CachableLocation : IEquatable<CachableLocation>
 	}
 
 	public Location ToLocation()
-		=> Location.Create(_fileLineSpan.Path, _sourceSpan, _fileLineSpan.Span);
+		=> !_fileLineSpan.IsValid ? Location.None : Location.Create(_fileLineSpan.Path, _sourceSpan, _fileLineSpan.Span);
 
 	public bool Equals(CachableLocation other)
 		=> _sourceSpan.Equals(other._sourceSpan)

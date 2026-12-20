@@ -91,6 +91,12 @@ static class MapGroupHelpers
 				namedTypeSymbol.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i, endpointGroupSymbol)) ||
 				InheritsFrom(namedTypeSymbol, endpointGroupSymbol))
 			{
+				// Referenced groups are resolved from the declaring assembly's manifest.
+				if (!SymbolEqualityComparer.Default.Equals(namedTypeSymbol.ContainingAssembly, semanticModel.Compilation.Assembly))
+				{
+					return namedTypeSymbol.ToDisplayString();
+				}
+
 				// Now get the pattern from the endpoint group's Configure method
 				string? pattern = GetPatternFromEndpointGroup(namedTypeSymbol, diagnostics);
 

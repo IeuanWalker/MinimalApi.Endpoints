@@ -49,8 +49,7 @@ public class EndpointOrderingTests
 	static string[] GetOperationNames(string source) => Regex.Matches(source, "\\.WithName\\(\"([^\"]+)\"\\)")
 		.Select(match => match.Groups[1].Value).ToArray();
 
-	static string GenerateSource(params SyntaxTree[] trees) => TestHelper.RunGenerator(trees)
-		.GetRunResult().GeneratedTrees.Single().GetText().ToString();
+	static string GenerateSource(params SyntaxTree[] trees) => TestHelper.GenerateExtensions(trees);
 
 	static SyntaxTree CreateEndpoint(string typeName, string group) => CSharpSyntaxTree.ParseText($$"""
 		using System.Threading;
