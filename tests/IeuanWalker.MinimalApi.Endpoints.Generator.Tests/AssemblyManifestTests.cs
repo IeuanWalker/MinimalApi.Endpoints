@@ -262,6 +262,19 @@ public class AssemblyManifestTests
 	}
 
 	[Fact]
+	public Task DuplicateReferencedValidatorsIdentifyBothAssemblies()
+	{
+		MetadataReference contracts = CompileLibrary("Contracts", "namespace Models; public record Request(string Name);");
+		MetadataReference first = CompileLibrary("FeatureA", "namespace Orders; public class RequestValidator : Validator<Models.Request> { }", contracts);
+		MetadataReference second = CompileLibrary("FeatureB", "namespace Billing; public class RequestValidator : Validator<Models.Request> { }", contracts);
+
+		GeneratorDriver driver = Generate("Host", "", contracts, second, first).Driver;
+		Diagnostic error = driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI007");
+		error.Location.ShouldBe(Location.None);
+		return Verify(driver);
+	}
+
+	[Fact]
 	public Task DuplicateLocalAndExternalValidatorsReportErrors()
 	{
 		MetadataReference contracts = CompileLibrary("Contracts", shared);

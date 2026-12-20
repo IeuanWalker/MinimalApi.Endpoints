@@ -15,7 +15,7 @@ public partial class EndpointGenerator : IIncrementalGenerator
 	static readonly DiagnosticDescriptor duplicateValidatorsDescriptor = new(
 		id: "MINAPI007",
 		title: "Duplicate Validator",
-		messageFormat: "Multiple validators found for the model type '{0}'. Only one validator per model type is allowed. Remove this validator or the other conflicting validators for the same model type.",
+		messageFormat: "Multiple validators found for '{0}': {1}. Keep only one validator for this model.",
 		category: "Validation",
 		defaultSeverity: DiagnosticSeverity.Error,
 		isEnabledByDefault: true);
@@ -264,13 +264,18 @@ public partial class EndpointGenerator : IIncrementalGenerator
 
 		foreach (IGrouping<string, ValidatorInfo> group in validatorGroups.Where(x => x.Count() > 1))
 		{
-			// Report error on each duplicate validator
-			foreach (ValidatorInfo validator in group)
+			string conflicts = string.Join(", ", group
+				.OrderBy(v => v.AssemblyName, StringComparer.Ordinal)
+				.ThenBy(v => v.TypeName, StringComparer.Ordinal)
+				.Select(v => $"'{v.TypeName}' (assembly '{v.AssemblyName}')"));
+
+			// Point to each local declaration, or report once if all validators come from metadata.
+			IEnumerable<Location> locations = group.Select(v => v.Location.ToLocation())
+				.Where(location => location != Location.None)
+				.DefaultIfEmpty(Location.None);
+			foreach (Location location in locations)
 			{
-				context.ReportDiagnostic(Diagnostic.Create(
-					duplicateValidatorsDescriptor,
-					validator.Location.ToLocation(),
-					validator.ValidatedTypeName));
+				context.ReportDiagnostic(Diagnostic.Create(duplicateValidatorsDescriptor, location, group.Key, conflicts));
 			}
 		}
 

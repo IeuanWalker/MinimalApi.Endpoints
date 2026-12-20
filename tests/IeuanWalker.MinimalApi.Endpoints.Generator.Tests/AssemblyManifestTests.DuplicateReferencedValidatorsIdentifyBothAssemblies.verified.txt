@@ -1,0 +1,16 @@
+﻿{
+  Diagnostics: [
+    {
+      Message: Multiple validators found for 'Models.Request': 'Orders.RequestValidator' (assembly 'FeatureA'), 'Billing.RequestValidator' (assembly 'FeatureB'). Keep only one validator for this model.,
+      Severity: Error,
+      Descriptor: {
+        Id: MINAPI007,
+        Title: Duplicate Validator,
+        MessageFormat: Multiple validators found for '{0}': {1}. Keep only one validator for this model.,
+        Category: Validation,
+        DefaultSeverity: Error,
+        IsEnabledByDefault: true
+      }
+    }
+  ]
+}

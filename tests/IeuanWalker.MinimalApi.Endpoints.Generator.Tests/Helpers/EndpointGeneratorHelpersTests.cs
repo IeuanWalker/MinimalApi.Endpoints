@@ -821,6 +821,7 @@ public class EndpointGeneratorHelpersTests
 		return new ValidatorInfo(
 			typeName,
 			validatedTypeName,
+			"TestAssembly",
 			CachableLocation.FromLocation(Location.None),
 			[]);
 	}

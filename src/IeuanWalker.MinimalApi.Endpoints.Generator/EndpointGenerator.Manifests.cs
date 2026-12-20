@@ -47,7 +47,7 @@ public partial class EndpointGenerator
 		if (validator is not null &&
 			type.GetValidatedTypeFromValidator(validator) is { } model)
 		{
-			return new ValidatorInfo(type.ToDisplayString(), model.ToDisplayString(), location, []);
+			return new ValidatorInfo(type.ToDisplayString(), model.ToDisplayString(), type.ContainingAssembly.Name, location, []);
 		}
 
 		INamedTypeSymbol? fluent = compilation.GetTypeByMetadataName(fullAbstractValidator);
