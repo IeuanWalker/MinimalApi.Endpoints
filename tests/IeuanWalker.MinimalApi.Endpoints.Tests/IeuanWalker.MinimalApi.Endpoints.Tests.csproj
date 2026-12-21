@@ -12,22 +12,22 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="coverlet.MTP" Version="10.0.1">
+		<PackageReference Include="coverlet.MTP" Version="10.1.1">
 			<PrivateAssets>all</PrivateAssets>
 		</PackageReference>
-		<PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.11" />
-		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.9.0" />
-		<PackageReference Include="xunit.analyzers" Version="2.0.0">
+		<PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+		<PackageReference Include="xunit.analyzers" Version="2.4.0">
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
-		<PackageReference Include="xunit.runner.visualstudio" Version="4.0.0">
+		<PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
 		<PackageReference Include="Shouldly" Version="4.3.0" />
 		<PackageReference Include="NSubstitute" Version="6.2.0" />
-		<PackageReference Include="xunit.v3" Version="4.0.0" />
+		<PackageReference Include="xunit.v3" Version="4.0.4" />
 	</ItemGroup>
 
 	<ItemGroup>

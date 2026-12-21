@@ -208,18 +208,18 @@ public class AssemblyManifestTests
 	{
 		MetadataReference contracts = CompileLibrary("Contracts", shared.Replace("public class RequestValidator : Validator<Request> { }", "", StringComparison.Ordinal));
 		MetadataReference bookings = CompileLibrary("Bookings", feature, contracts);
-		var validators = Generate("Validation", "internal class Hidden : Validator<Contracts.Request> { }", contracts);
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) validators = Generate("Validation", "internal class Hidden : Validator<Contracts.Request> { }", contracts);
 		MetadataReference validation = EmitReference(validators.Output);
 
-		var missing = Generate("Host", includeBookings, contracts, bookings, validation);
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) missing = Generate("Host", includeBookings, contracts, bookings, validation);
 		missing.Driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI013").Severity.ShouldBe(DiagnosticSeverity.Error);
 
-		var replacement = Generate("Host", includeBookings + "internal class Replacement : Validator<Contracts.Request> { }", contracts, bookings, validation);
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) replacement = Generate("Host", includeBookings + "internal class Replacement : Validator<Contracts.Request> { }", contracts, bookings, validation);
 		replacement.Driver.GetRunResult().Diagnostics.ShouldNotContain(d => d.Id == "MINAPI013");
 		replacement.Extensions!.ShouldContain("FluentValidationFilter<global::Contracts.Request>");
 
 		MetadataReference disabled = CompileLibrary("Bookings", feature.Replace(".RequestFromBody()", ".DisableValidation()", StringComparison.Ordinal), contracts);
-		var optedOut = Generate("Host", includeBookings, contracts, disabled, validation);
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) optedOut = Generate("Host", includeBookings, contracts, disabled, validation);
 		optedOut.Driver.GetRunResult().Diagnostics.ShouldNotContain(d => d.Id == "MINAPI013");
 		optedOut.Extensions!.ShouldNotContain("FluentValidationFilter<");
 		return Verify(validators.Driver);
@@ -305,7 +305,7 @@ public class AssemblyManifestTests
 			}
 			""", contracts);
 
-		var host = Generate("Host", includeBookings + "[assembly: IncludeEndpointsFrom(typeof(Bookings.Create))]", bookings, contracts);
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", includeBookings + "[assembly: IncludeEndpointsFrom(typeof(Bookings.Create))]", bookings, contracts);
 		string extensions = host.Extensions.ShouldNotBeNull();
 		extensions.ShouldNotContain("Contracts.Admin");
 		extensions.ShouldNotContain("/admin");
@@ -327,7 +327,7 @@ public class AssemblyManifestTests
 				public Task Handle(CancellationToken ct) => Task.CompletedTask;
 			}
 			""");
-		var host = Generate("Host", """
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", """
 			namespace Diagnostics;
 			public class Ping : IEndpoint
 			{
@@ -346,7 +346,7 @@ public class AssemblyManifestTests
 	public Task ExplicitlyIncludedAssemblyWithoutManifestReportsError()
 	{
 		MetadataReference plain = CompileLibrary("Plain", "namespace Plain; public class Marker { }");
-		var host = Generate("Host", "[assembly: IncludeEndpointsFrom<Plain.Marker>]", plain);
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", "[assembly: IncludeEndpointsFrom<Plain.Marker>]", plain);
 		host.Driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI016").Severity.ShouldBe(DiagnosticSeverity.Error);
 		return Verify(host.Driver);
 	}
@@ -464,7 +464,7 @@ public class AssemblyManifestTests
 				public Task Handle(CancellationToken ct) => Task.CompletedTask;
 			}
 			""");
-		var host = Generate("Host", """
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", """
 			[assembly: IncludeEndpointsFrom<Contracts.Create>]
 			namespace Contracts;
 			public class BookingGroup : IEndpointGroup
@@ -539,7 +539,7 @@ public class AssemblyManifestTests
 			public class NumberValidator : Validator<int> { }
 			""");
 
-		var host = Generate("Host", """
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", """
 			[assembly: IncludeEndpointsFrom(typeof(Feature.Save))]
 			internal class TextValidator : Validator<string> { }
 			internal class Upload : IEndpointWithoutResponse<byte[]>
@@ -565,7 +565,7 @@ public class AssemblyManifestTests
 			}
 			""");
 
-		var host = Generate("Host", """
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", """
 			[assembly: IncludeEndpointsFrom<Common.FirstEndpoint>]
 			[assembly: IncludeEndpointsFrom<Common.SecondEndpoint>]
 			""", Feature("First"), Feature("Second"));
@@ -659,14 +659,14 @@ public class AssemblyManifestTests
 	}
 
 	// Emit real metadata so the host has no syntax trees for the referenced declarations.
-	static MetadataReference CompileLibrary(string name, string source, params MetadataReference[] references)
+	static PortableExecutableReference CompileLibrary(string name, string source, params MetadataReference[] references)
 	{
 		(Compilation Output, GeneratorDriver Driver, string? Extensions) result = Generate(name, source, references);
 		result.Driver.GetRunResult().Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ShouldBeEmpty();
 		return EmitReference(result.Output);
 	}
 
-	static MetadataReference EmitReference(Compilation compilation)
+	static PortableExecutableReference EmitReference(Compilation compilation)
 	{
 		using MemoryStream stream = new();
 		EmitResult emitted = compilation.Emit(stream, cancellationToken: TestContext.Current.CancellationToken);
