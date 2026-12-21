@@ -1,4 +1,5 @@
 ﻿using IeuanWalker.MinimalApi.Endpoints.Generator.Extensions;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace IeuanWalker.MinimalApi.Endpoints.Generator.Helpers;
 
@@ -10,11 +11,11 @@ static class EndpointGeneratorHelpers
 		string prefix = WithNameHelpers.GenerateNamePrefix(endpoint.HttpVerb, routePattern).ToLowerFirstLetter();
 		string variableName = $"{prefix}_{routeNumber}";
 
-		builder.AppendLine($"// {endpoint.HttpVerb.ToString().ToUpper()}: {routePattern}");
+		builder.AppendLine($"// {endpoint.HttpVerb.ToString().ToUpper()}: {SymbolDisplay.FormatLiteral(routePattern, false)}");
 
 		builder.AppendLine($"RouteHandlerBuilder {variableName} = {group?.groupName ?? "app"}");
 		builder.IncreaseIndent();
-		builder.AppendLine($".{endpoint.HttpVerb.ToMap()}(\"{endpoint.RoutePattern}\", static (");
+		builder.AppendLine($".{endpoint.HttpVerb.ToMap()}({SymbolDisplay.FormatLiteral(endpoint.RoutePattern, true)}, static (");
 
 		builder.IncreaseIndent();
 
@@ -97,6 +98,6 @@ static class EndpointGeneratorHelpers
 		}
 
 
-		return $"[{endpoint.RequestBindingType.Value.requestType.ConvertFromRequestBindingType()}{(endpoint.RequestBindingType.Value.name is not null ? $"(Name = \"{endpoint.RequestBindingType.Value.name}\")" : string.Empty)}] ";
+		return $"[{endpoint.RequestBindingType.Value.requestType.ConvertFromRequestBindingType()}{(endpoint.RequestBindingType.Value.name is not null ? $"(Name = {SymbolDisplay.FormatLiteral(endpoint.RequestBindingType.Value.name, true)})" : string.Empty)}] ";
 	}
 }

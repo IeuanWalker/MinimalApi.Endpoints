@@ -1,7 +1,6 @@
 using IeuanWalker.MinimalApi.Endpoints.Generator.Helpers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace IeuanWalker.MinimalApi.Endpoints.Generator.Tests.Helpers;
 
@@ -10,13 +9,13 @@ public class ValidationHelpersTests
 	#region DontValidate Tests
 
 	[Fact]
-	public void DontValidate_WithNullTypeDeclaration_ReturnsFalse()
+	public void DontValidate_WithEmptyDeclaration_ReturnsFalse()
 	{
 		// Arrange
-		TypeDeclarationSyntax? typeDeclaration = null;
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration("class Empty { }");
 
 		// Act
-		bool result = ValidationHelpers.DontValidate(typeDeclaration!);
+		bool result = parser.DisableValidation;
 
 		// Assert
 		result.ShouldBeFalse();
@@ -35,10 +34,10 @@ public class ValidationHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		bool result = typeDeclaration.DontValidate();
+		bool result = parser.DisableValidation;
 
 		// Assert
 		result.ShouldBeFalse();
@@ -58,10 +57,10 @@ public class ValidationHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		bool result = typeDeclaration.DontValidate();
+		bool result = parser.DisableValidation;
 
 		// Assert
 		result.ShouldBeFalse();
@@ -81,10 +80,10 @@ public class ValidationHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		bool result = typeDeclaration.DontValidate();
+		bool result = parser.DisableValidation;
 
 		// Assert
 		result.ShouldBeTrue();
@@ -108,10 +107,10 @@ public class ValidationHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		bool result = typeDeclaration.DontValidate();
+		bool result = parser.DisableValidation;
 
 		// Assert
 		result.ShouldBeTrue();
@@ -137,10 +136,10 @@ public class ValidationHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		bool result = typeDeclaration.DontValidate();
+		bool result = parser.DisableValidation;
 
 		// Assert
 		result.ShouldBeFalse();
@@ -166,10 +165,10 @@ public class ValidationHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		bool result = typeDeclaration.DontValidate();
+		bool result = parser.DisableValidation;
 
 		// Assert
 		result.ShouldBeFalse();
@@ -189,10 +188,10 @@ public class ValidationHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		bool result = typeDeclaration.DontValidate();
+		bool result = parser.DisableValidation;
 
 		// Assert
 		result.ShouldBeFalse();
@@ -212,10 +211,10 @@ public class ValidationHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		bool result = typeDeclaration.DontValidate();
+		bool result = parser.DisableValidation;
 
 		// Assert
 		result.ShouldBeFalse();
@@ -235,10 +234,10 @@ public class ValidationHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		bool result = typeDeclaration.DontValidate();
+		bool result = parser.DisableValidation;
 
 		// Assert
 		result.ShouldBeTrue();
@@ -325,10 +324,10 @@ public class ValidationHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		bool result = typeDeclaration.DontValidate();
+		bool result = parser.DisableValidation;
 
 		// Assert
 		result.ShouldBeFalse();
@@ -349,10 +348,10 @@ public class ValidationHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		bool result = typeDeclaration.DontValidate();
+		bool result = parser.DisableValidation;
 
 		// Assert
 		result.ShouldBeFalse();
@@ -373,10 +372,10 @@ public class ValidationHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		bool result = typeDeclaration.DontValidate();
+		bool result = parser.DisableValidation;
 
 		// Assert
 		result.ShouldBeFalse();
@@ -385,13 +384,6 @@ public class ValidationHelpersTests
 	#endregion
 
 	#region Helper Methods
-
-	static TypeDeclarationSyntax GetTypeDeclaration(string sourceCode)
-	{
-		SyntaxTree syntaxTree = CSharpSyntaxTree.ParseText(sourceCode);
-		CompilationUnitSyntax root = syntaxTree.GetCompilationUnitRoot();
-		return root.DescendantNodes().OfType<TypeDeclarationSyntax>().First();
-	}
 
 	static (CSharpCompilation compilation, INamedTypeSymbol requestType) CreateCompilationWithValidator(string requestTypeName, bool hasValidator)
 	{

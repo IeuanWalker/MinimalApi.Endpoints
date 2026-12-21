@@ -709,6 +709,125 @@ public class AssemblyManifestTests
 		return Verify(host.Driver);
 	}
 
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void ConstantConfigurationKeepsAuthorizationGroupAndEscapesLiterals(bool imported)
+	{
+		const string source = """
+			using Builder = Microsoft.AspNetCore.Builder.RouteHandlerBuilder;
+			namespace Bookings;
+			public class SecureGroup : IEndpointGroup
+			{
+				const string Prefix = "/api/" + nameof(Bookings);
+				public static RouteGroupBuilder Configure(WebApplication app) =>
+					app.MapGroup(Prefix).RequireAuthorization();
+			}
+			public class Read : IEndpointWithoutResponse<string>
+			{
+				const string Pattern = @"/{id:regex(^\d+$)}";
+				const string Header = "X-\"Client\"";
+				public static void Configure(Builder builder) =>
+					builder.Group<SecureGroup>().Get(Pattern).RequestFromHeader(Header)
+						.WithName(nameof(Read)).WithTags(nameof(Bookings));
+				public Task Handle(string request, CancellationToken ct) => Task.CompletedTask;
+			}
+			""";
+		(Compilation _, GeneratorDriver Driver, string? Extensions) result = imported
+			? Generate("Host", "[assembly: IncludeEndpointsFrom<Bookings.Read>]", CompileLibrary("Bookings", source))
+			: Generate("Host", source);
+
+		result.Driver.GetRunResult().Diagnostics.ShouldBeEmpty();
+		string extensions = result.Extensions!;
+		extensions.ShouldContain("global::Bookings.SecureGroup.Configure(app)");
+		extensions.ShouldContain("// GET: /api/Bookings/{id:regex(");
+		extensions.ShouldContain(".MapGet(\"/{id:regex(^\\\\d+$)}\"");
+		extensions.ShouldContain("[FromHeader(Name = \"X-\\\"Client\\\"\")]");
+		extensions.ShouldNotContain(".WithName(");
+		extensions.ShouldNotContain(".WithTags(");
+	}
+
+	[Theory]
+	[InlineData("Path", "\"/read\"", "\"X-Client\"")]
+	[InlineData("\"/api\"", "Path", "\"X-Client\"")]
+	[InlineData("\"/api\"", "\"/read\"", "Path")]
+	public void DynamicConfigurationReportsErrorAndNeverMapsAnUngroupedRoute(string prefix, string route, string header)
+	{
+		(Compilation _, GeneratorDriver Driver, string? Extensions) result = Generate("Host", $$"""
+			namespace Bookings;
+			public class SecureGroup : IEndpointGroup
+			{
+				static string Path => "/api";
+				public static RouteGroupBuilder Configure(WebApplication app) =>
+					app.MapGroup({{prefix}}).RequireAuthorization();
+			}
+			public class Read : IEndpointWithoutResponse<string>
+			{
+				static string Path => "/read";
+				public static void Configure(RouteHandlerBuilder builder) =>
+					builder.Group<SecureGroup>().Get({{route}}).RequestFromHeader({{header}});
+				public Task Handle(string request, CancellationToken ct) => Task.CompletedTask;
+			}
+			""");
+
+		Diagnostic diagnostic = result.Driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI017");
+		diagnostic.Severity.ShouldBe(DiagnosticSeverity.Error);
+		diagnostic.Location.SourceSpan.Length.ShouldBe("Path".Length);
+		result.Extensions!.ShouldNotContain(".MapGet(");
+	}
+
+	[Fact]
+	public void ResolvesGroupConstantsInAnotherPartialFile()
+	{
+		SyntaxTree endpoints = CSharpSyntaxTree.ParseText(imports + """
+			public partial class SecureGroup : IEndpointGroup { }
+			public class Read : IEndpoint
+			{
+				public static void Configure(RouteHandlerBuilder builder) => builder.Get("/read").Group<SecureGroup>();
+				public Task Handle(CancellationToken ct) => Task.CompletedTask;
+			}
+			""", cancellationToken: TestContext.Current.CancellationToken);
+		SyntaxTree configuration = CSharpSyntaxTree.ParseText(imports + """
+			public partial class SecureGroup
+			{
+				const string Prefix = "/private";
+				public static RouteGroupBuilder Configure(WebApplication app) =>
+					app.MapGroup(Prefix).RequireAuthorization();
+			}
+			""", cancellationToken: TestContext.Current.CancellationToken);
+
+		string extensions = TestHelper.GenerateExtensions(endpoints, configuration);
+		extensions.ShouldContain("global::SecureGroup.Configure(app)");
+		extensions.ShouldContain("// GET: /private/read");
+	}
+
+	[Fact]
+	public void IgnoresUnrelatedMethodsWithMarkerNames()
+	{
+		(Compilation _, GeneratorDriver Driver, string? Extensions) result = Generate("Host", """
+			namespace Bookings;
+			public static class Other
+			{
+				public static void Get(string key) { }
+				public static void DisableValidation() { }
+			}
+			public class RequestValidator : Validator<string> { }
+			public class Read : IEndpointWithoutResponse<string>
+			{
+				public static void Configure(RouteHandlerBuilder builder)
+				{
+					Other.Get("config");
+					Other.DisableValidation();
+					builder.Post("/read").RequestFromBody();
+				}
+				public Task Handle(string request, CancellationToken ct) => Task.CompletedTask;
+			}
+			""");
+		result.Driver.GetRunResult().Diagnostics.ShouldBeEmpty();
+		result.Extensions!.ShouldContain(".MapPost(\"/read\"");
+		result.Extensions!.ShouldContain("FluentValidationFilter<global::System.String>");
+	}
+
 	// Emit real metadata so the host has no syntax trees for the referenced declarations.
 	static PortableExecutableReference CompileLibrary(string name, string source, params MetadataReference[] references)
 	{

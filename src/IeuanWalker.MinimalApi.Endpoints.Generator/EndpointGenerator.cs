@@ -152,37 +152,45 @@ public partial class EndpointGenerator : IIncrementalGenerator
 		// Check if this is an endpoint group
 		INamedTypeSymbol endpointGroupSymbol = compilation.GetTypeByMetadataName(fullIEndpointGroup)!;
 		bool isEndpointGroup = typeSymbol.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i, endpointGroupSymbol));
-		if (isEndpointGroup)
+		if (!isEndpointGroup)
 		{
-			string? pattern = semanticModel.GetDeclaredSymbol(typeDeclaration)?.GetPatternFromEndpointGroup(diagnostics);
-
-			if (pattern is null)
+			INamedTypeSymbol? endpointBaseSymbol = compilation.GetTypeByMetadataName(fullIEndpointBase);
+			if (endpointBaseSymbol is null || !typeSymbol.AllInterfaces.Contains(endpointBaseSymbol, SymbolEqualityComparer.Default))
 			{
 				return null;
 			}
-
-			return new EndpointGroupInfo(typeName, pattern, typeDeclaration.GetWithName(), typeDeclaration.GetTags(), location, [.. diagnostics]);
 		}
 
-		// Check if this is an endpoint
-		INamedTypeSymbol endpointBaseSymbol = compilation.GetTypeByMetadataName(fullIEndpointBase)!;
-		bool isEndpoint = typeSymbol.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i, endpointBaseSymbol));
-
-		if (!isEndpoint)
+		EndpointConfigurationParser configuration = new(typeDeclaration, semanticModel, cancellationToken);
+		if (isEndpointGroup)
 		{
-			return null;
+			string? pattern = configuration.GetPatternFromEndpointGroup(typeSymbol.Name, diagnostics);
+			return pattern is not null
+				? new EndpointGroupInfo(typeName, pattern, configuration.WithName, configuration.WithTags, location, diagnostics)
+				: diagnostics.Count > 0 ? new TypeInfo(typeName, location, diagnostics) : null;
 		}
 
-		(HttpVerb verb, string pattern)? verbAndPattern = typeDeclaration.GetVerbAndPattern(typeSymbol.Name, diagnostics);
-
+		(HttpVerb verb, string pattern)? verbAndPattern = configuration.GetVerbAndPattern(typeSymbol.Name, diagnostics);
 		if (verbAndPattern is null)
 		{
-			if (diagnostics.Any())
-			{
-				return new TypeInfo(typeName, location, diagnostics);
-			}
+			return diagnostics.Count > 0 ? new TypeInfo(typeName, location, diagnostics) : null;
+		}
 
-			return null;
+		string? group = configuration.GetGroup(endpointGroupSymbol, diagnostics);
+		if (configuration.HasGroup && group is null)
+		{
+			if (diagnostics.Count == 0)
+			{
+				diagnostics.Add(new DiagnosticInfo(missingGroup.Id, missingGroup.Title.ToString(), missingGroup.MessageFormat.ToString(),
+					missingGroup.Category, missingGroup.DefaultSeverity, location, "<unresolved>", typeName));
+			}
+			return new TypeInfo(typeName, location, diagnostics);
+		}
+
+		(RequestBindingTypeEnum requestType, string? name)? binding = configuration.GetRequestTypeAndName(diagnostics);
+		if (diagnostics.Any(d => d.Id == "MINAPI017"))
+		{
+			return new TypeInfo(typeName, location, diagnostics);
 		}
 
 		(ITypeSymbol? request, ITypeSymbol? response) = GetSignature(compilation, typeSymbol);
@@ -191,12 +199,12 @@ public partial class EndpointGenerator : IIncrementalGenerator
 			typeName,
 			verbAndPattern.Value.verb,
 			verbAndPattern.Value.pattern,
-			typeDeclaration.GetWithName(),
-			typeDeclaration.GetTags(),
-			typeDeclaration.GetGroup(endpointGroupSymbol, semanticModel, diagnostics),
+			configuration.WithName,
+			configuration.WithTags,
+			group,
 			request?.ToDisplayString(modelTypeFormat),
-			typeDeclaration.GetRequestTypeAndName(diagnostics),
-			typeDeclaration.DontValidate(),
+			binding,
+			configuration.DisableValidation,
 			response?.ToDisplayString(),
 			location,
 			diagnostics,

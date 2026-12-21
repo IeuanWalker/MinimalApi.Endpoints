@@ -1,7 +1,4 @@
 using IeuanWalker.MinimalApi.Endpoints.Generator.Helpers;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace IeuanWalker.MinimalApi.Endpoints.Generator.Tests.Helpers;
 
@@ -22,10 +19,10 @@ public class WithTagsHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetTags();
+		string? result = parser.WithTags;
 
 		// Assert
 		result.ShouldBeNull();
@@ -45,10 +42,10 @@ public class WithTagsHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetTags();
+		string? result = parser.WithTags;
 
 		// Assert
 		result.ShouldBeNull();
@@ -68,10 +65,10 @@ public class WithTagsHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetTags();
+		string? result = parser.WithTags;
 
 		// Assert
 		result.ShouldBe("TestTag");
@@ -94,10 +91,10 @@ public class WithTagsHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetTags();
+		string? result = parser.WithTags;
 
 		// Assert
 		result.ShouldBe("ChainedTag");
@@ -118,10 +115,10 @@ public class WithTagsHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetTags();
+		string? result = parser.WithTags;
 
 		// Assert
 		result.ShouldBe("FirstTag");
@@ -141,10 +138,10 @@ public class WithTagsHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetTags();
+		string? result = parser.WithTags;
 
 		// Assert
 		result.ShouldBe("BeginningTag");
@@ -164,10 +161,10 @@ public class WithTagsHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetTags();
+		string? result = parser.WithTags;
 
 		// Assert
 		result.ShouldBeNull();
@@ -187,10 +184,10 @@ public class WithTagsHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetTags();
+		string? result = parser.WithTags;
 
 		// Assert
 		result.ShouldBeNull();
@@ -210,10 +207,10 @@ public class WithTagsHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetTags();
+		string? result = parser.WithTags;
 
 		// Assert
 		result.ShouldBe("");
@@ -239,10 +236,10 @@ public class WithTagsHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetTags();
+		string? result = parser.WithTags;
 
 		// Assert
 		result.ShouldBe("Users");
@@ -404,17 +401,6 @@ public class WithTagsHelpersTests
 
 		// Assert
 		result.ShouldBeEmpty();
-	}
-
-	#endregion
-
-	#region Helper Methods
-
-	static TypeDeclarationSyntax GetTypeDeclaration(string sourceCode)
-	{
-		SyntaxTree syntaxTree = CSharpSyntaxTree.ParseText(sourceCode);
-		CompilationUnitSyntax root = syntaxTree.GetCompilationUnitRoot();
-		return root.DescendantNodes().OfType<TypeDeclarationSyntax>().First();
 	}
 
 	#endregion

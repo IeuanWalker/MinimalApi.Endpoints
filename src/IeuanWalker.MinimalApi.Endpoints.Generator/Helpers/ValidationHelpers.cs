@@ -1,37 +1,9 @@
-﻿using IeuanWalker.MinimalApi.Endpoints.Generator.Extensions;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
+﻿using Microsoft.CodeAnalysis;
 
 namespace IeuanWalker.MinimalApi.Endpoints.Generator.Helpers;
 
 static class ValidationHelpers
 {
-	/// <summary>
-	/// Determines if validation should be skipped for the given type declaration.
-	/// </summary>
-	/// <param name="typeDeclaration">The type declaration to check</param>
-	/// <returns>True if validation should be skipped, false otherwise</returns>
-	public static bool DontValidate(this TypeDeclarationSyntax typeDeclaration)
-	{
-		if (typeDeclaration is null)
-		{
-			return false;
-		}
-
-		MethodDeclarationSyntax? configureMethod = typeDeclaration.Members.GetConfigureMethod();
-
-		if (configureMethod is null)
-		{
-			return false;
-		}
-
-		return configureMethod.DescendantNodes()
-			.OfType<InvocationExpressionSyntax>()
-			.Any(invocation =>
-				invocation.Expression is MemberAccessExpressionSyntax memberAccess &&
-				memberAccess.Name.Identifier.ValueText == "DisableValidation");
-	}
-
 	/// <summary>
 	/// Checks if the type symbol inherits from the specified validator base class.
 	/// </summary>
