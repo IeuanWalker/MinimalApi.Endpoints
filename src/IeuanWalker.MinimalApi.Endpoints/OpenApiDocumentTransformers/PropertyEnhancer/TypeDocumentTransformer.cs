@@ -16,26 +16,22 @@ sealed class TypeDocumentTransformer : IOpenApiDocumentTransformer
 {
 	public Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
 	{
-		// Step 1: Fix all schema property types, nullable arrays, and double-wrapped arrays in one pass
+		// Fix all schema property types, nullable arrays, and double-wrapped arrays in one pass
 		FixComponentSchemas(document);
 
-		// Step 2: Build endpoint-to-request-type mapping using shared helper
-		Dictionary<string, Type> endpointToRequestType = EndpointRequestTypeMapper.BuildEndpointToRequestTypeMapping(context);
+		FixParameterTypes(document, context);
 
-		// Step 3: Fix parameter types (query/path parameters)
-		FixParameterTypes(document, endpointToRequestType);
-
-		// Step 4: Inline System.String[] references within component schemas
+		// Inline System.String[] references within component schemas
 		InlineSystemStringArrayInComponents(document);
 
-		// Step 5: Inline primitive type references (System.String, System.String[], etc.) and IFormFile types
+		// Inline primitive type references (System.String, System.String[], etc.) and IFormFile types
 		InlinePrimitiveAndFileTypeReferences(document);
 
-		// Step 6: Inline collection and dictionary references, then remove unused component schemas
+		// Inline collection and dictionary references, then remove unused component schemas
 		InlineCollectionAndDictionaryReferences(document);
 		RemoveInlinedComponentSchemas(document);
 
-		// Step 7: Ensure unwrapped enum schemas exist (before reordering)
+		// Ensure unwrapped enum schemas exist (before reordering)
 		EnsureUnwrappedEnumSchemasExist(document);
 
 		return Task.CompletedTask;
@@ -389,49 +385,15 @@ sealed class TypeDocumentTransformer : IOpenApiDocumentTransformer
 		}
 	}
 
-	static void FixParameterTypes(OpenApiDocument document, Dictionary<string, Type> endpointToRequestType)
+	static void FixParameterTypes(OpenApiDocument document, OpenApiDocumentTransformerContext context)
 	{
-		if (document.Paths is null)
+		foreach ((IList<IOpenApiParameter> parameters, Type? requestType) in EndpointRequestTypeMapper.GetParameterGroups(document, context))
 		{
-			return;
-		}
-
-		Dictionary<string, Type?> pathMatchCache = new(StringComparer.OrdinalIgnoreCase);
-
-		foreach (KeyValuePair<string, IOpenApiPathItem> pathItem in document.Paths)
-		{
-			if (pathItem.Value is not OpenApiPathItem pathItemValue)
+			foreach (OpenApiParameter parameter in parameters.OfType<OpenApiParameter>())
 			{
-				continue;
-			}
-
-			string pathPattern = pathItem.Key;
-
-			if (!pathMatchCache.TryGetValue(pathPattern, out Type? pathRequestType))
-			{
-				pathRequestType = endpointToRequestType
-					.Where(mapping => OpenApiPathMatcher.PathsMatch(pathPattern, mapping.Key))
-					.Select(mapping => mapping.Value)
-					.FirstOrDefault();
-
-				pathMatchCache[pathPattern] = pathRequestType;
-			}
-
-			foreach (KeyValuePair<HttpMethod, OpenApiOperation> operation in pathItemValue.Operations ?? [])
-			{
-				if (operation.Value.Parameters is null || operation.Value.Parameters.Count == 0)
+				if (parameter.Schema is not null && !string.IsNullOrEmpty(parameter.Name))
 				{
-					continue;
-				}
-
-				foreach (OpenApiParameter parameter in operation.Value.Parameters.Cast<OpenApiParameter>())
-				{
-					if (parameter.Schema is null || string.IsNullOrEmpty(parameter.Name))
-					{
-						continue;
-					}
-
-					parameter.Schema = FixParameterSchemaType(parameter.Schema, parameter.Name, pathRequestType);
+					parameter.Schema = FixParameterSchemaType(parameter.Schema, parameter.Name, requestType);
 				}
 			}
 		}

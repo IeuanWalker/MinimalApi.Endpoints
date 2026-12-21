@@ -2,7 +2,6 @@ using IeuanWalker.MinimalApi.Endpoints.Extensions;
 using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.PropertyEnhancer.Core;
 using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.PropertyEnhancer.Validation;
 using Microsoft.AspNetCore.OpenApi;
-using Microsoft.Extensions.Logging;
 using Microsoft.OpenApi;
 using ValidationRule = IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.PropertyEnhancer.Validation.ValidationRule;
 
@@ -64,8 +63,7 @@ sealed partial class ValidationDocumentTransformer : IOpenApiDocumentTransformer
 			ApplyValidationToSchemas(document, requestType, rules, typeAppendRulesToPropertyDescription, AppendRulesToPropertyDescription);
 		}
 
-		Dictionary<string, Type> endpointToRequestType = BuildEndpointToRequestTypeMappingWithValidation(context, allValidationRules);
-		ApplyValidationToParameters(document, allValidationRules, endpointToRequestType, AppendRulesToPropertyDescription);
+		ApplyValidationToParameters(document, context, allValidationRules, AppendRulesToPropertyDescription);
 
 		return Task.CompletedTask;
 	}
@@ -258,7 +256,7 @@ sealed partial class ValidationDocumentTransformer : IOpenApiDocumentTransformer
 				requiredProperties.Add(propertyKey);
 			}
 
-			if (propertyRules.Any() && schema.Properties.TryGetValue(propertyKey, out IOpenApiSchema? propertySchemaInterface))
+			if (schema.Properties.TryGetValue(propertyKey, out IOpenApiSchema? propertySchemaInterface))
 			{
 				if (OpenApiSchemaHelper.IsEnumSchemaReference(propertySchemaInterface, document) ||
 					OpenApiSchemaHelper.IsInlineEnumSchema(propertySchemaInterface))
@@ -281,119 +279,51 @@ sealed partial class ValidationDocumentTransformer : IOpenApiDocumentTransformer
 
 			schema.Required = allRequired;
 		}
-
-		foreach (KeyValuePair<string, IOpenApiSchema> property in schema.Properties.ToList())
-		{
-			if (rulesByProperty.Any(g => g.Key.ToCamelCase() == property.Key))
-			{
-				continue;
-			}
-
-			if (OpenApiSchemaHelper.IsEnumSchemaReference(property.Value, document) ||
-				OpenApiSchemaHelper.IsInlineEnumSchema(property.Value))
-			{
-				continue;
-			}
-
-			schema.Properties[property.Key] = property.Value;
-		}
 	}
 
-	static Dictionary<string, Type> BuildEndpointToRequestTypeMappingWithValidation(
+	static void ApplyValidationToParameters(
+		OpenApiDocument document,
 		OpenApiDocumentTransformerContext context,
-		Dictionary<Type, (List<ValidationRule> rules, bool appendRulesToPropertyDescription)> allValidationRules)
+		Dictionary<Type, (List<ValidationRule> rules, bool appendRulesToPropertyDescription)> allValidationRules,
+		bool appendRulesToPropertyDescription)
 	{
-		// Use the shared helper with a filter that only includes types with validation rules
-		Dictionary<string, Type> mapping = EndpointRequestTypeMapper.BuildEndpointToRequestTypeMapping(
-			context,
-			filterPredicate: paramType => allValidationRules.ContainsKey(paramType));
-
-		// Log any route pattern collisions (this is validation-specific behavior)
-		// Note: The shared helper already prevents duplicate mappings, but we can't detect collisions there
-		// For now, we accept this limitation as the collision detection was only informational
-
-		return mapping;
-	}
-
-	[LoggerMessage(Level = LogLevel.Warning, Message = "Route pattern '{RoutePattern}' is shared by multiple endpoints with different request types. Using validation rules from '{FirstType}', ignoring '{SecondType}'. Consider using different route patterns or HTTP methods to avoid validation rule conflicts.")]
-	static partial void LogRoutePatternCollision(ILogger logger, string routePattern, string firstType, string secondType);
-
-	static void ApplyValidationToParameters(OpenApiDocument document, Dictionary<Type, (List<ValidationRule> rules, bool appendRulesToPropertyDescription)> allValidationRules, Dictionary<string, Type> endpointToRequestType, bool appendRulesToPropertyDescription)
-	{
-		if (document.Paths is null || allValidationRules.Count == 0)
+		if (allValidationRules.Count == 0)
 		{
 			return;
 		}
 
-		Dictionary<string, Type?> pathMatchCache = new(StringComparer.OrdinalIgnoreCase);
-
-		foreach (KeyValuePair<string, IOpenApiPathItem> pathItem in document.Paths)
+		Dictionary<Type, ILookup<string, ValidationRule>> rulesByType = [];
+		foreach ((IList<IOpenApiParameter> parameters, Type? requestType) in EndpointRequestTypeMapper.GetParameterGroups(document, context))
 		{
-			if (pathItem.Value is not OpenApiPathItem pathItemValue)
+			if (requestType is null || !allValidationRules.TryGetValue(requestType, out var validationInfo) || validationInfo.rules.Count == 0)
 			{
 				continue;
 			}
 
-			string pathPattern = pathItem.Key;
-
-			if (!pathMatchCache.TryGetValue(pathPattern, out Type? pathRequestType))
+			if (!rulesByType.TryGetValue(requestType, out ILookup<string, ValidationRule>? rulesByProperty))
 			{
-				pathRequestType = EndpointRequestTypeMapper.ResolveRequestTypeForPath(pathPattern, endpointToRequestType);
-				pathMatchCache[pathPattern] = pathRequestType;
+				rulesByProperty = validationInfo.rules.ToLookup(r => r.PropertyName, StringComparer.OrdinalIgnoreCase);
+				rulesByType.Add(requestType, rulesByProperty);
 			}
 
-			if (pathRequestType is null || !allValidationRules.TryGetValue(pathRequestType, out (List<ValidationRule> rules, bool appendRulesToPropertyDescription) validationInfo))
+			foreach (OpenApiParameter parameter in parameters.OfType<OpenApiParameter>())
 			{
-				continue;
-			}
-
-			List<ValidationRule> rules = validationInfo.rules;
-			if (rules.Count == 0)
-			{
-				continue;
-			}
-
-			bool typeAppendRulesToPropertyDescription = validationInfo.appendRulesToPropertyDescription;
-
-			Dictionary<string, List<ValidationRule>> rulesByProperty = rules
-				.GroupBy(r => r.PropertyName, StringComparer.OrdinalIgnoreCase)
-				.ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
-
-			foreach (KeyValuePair<HttpMethod, OpenApiOperation> operation in pathItemValue.Operations ?? [])
-			{
-				if (operation.Value.Parameters is null || operation.Value.Parameters.Count == 0)
+				if (string.IsNullOrEmpty(parameter.Name) || !rulesByProperty.Contains(parameter.Name))
 				{
 					continue;
 				}
 
-				foreach (OpenApiParameter parameter in operation.Value.Parameters.Cast<OpenApiParameter>())
+				IEnumerable<ValidationRule> propertyRules = rulesByProperty[parameter.Name];
+				if (propertyRules.Any(r => r is RequiredRule))
 				{
-					if (string.IsNullOrEmpty(parameter.Name))
-					{
-						continue;
-					}
+					parameter.Required = true;
+				}
 
-					if (!rulesByProperty.TryGetValue(parameter.Name, out List<ValidationRule>? propertyRules))
-					{
-						continue;
-					}
-
-					bool hasRequiredRule = propertyRules.Any(r => r is RequiredRule);
-					if (hasRequiredRule)
-					{
-						parameter.Required = true;
-					}
-
-					if (propertyRules.Count > 0 && parameter.Schema is not null)
-					{
-						if (OpenApiSchemaHelper.IsEnumSchemaReference(parameter.Schema, document) ||
-							OpenApiSchemaHelper.IsInlineEnumSchema(parameter.Schema))
-						{
-							continue;
-						}
-
-						parameter.Schema = CreateInlineSchemaWithAllValidation(parameter.Schema, [.. propertyRules], typeAppendRulesToPropertyDescription, appendRulesToPropertyDescription, document);
-					}
+				if (parameter.Schema is not null && !OpenApiSchemaHelper.IsEnumSchemaReference(parameter.Schema, document) &&
+					!OpenApiSchemaHelper.IsInlineEnumSchema(parameter.Schema))
+				{
+					parameter.Schema = CreateInlineSchemaWithAllValidation(parameter.Schema, [.. propertyRules],
+						validationInfo.appendRulesToPropertyDescription, appendRulesToPropertyDescription, document);
 				}
 			}
 		}
