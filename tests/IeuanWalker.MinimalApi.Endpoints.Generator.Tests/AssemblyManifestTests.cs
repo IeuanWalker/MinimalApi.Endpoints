@@ -636,12 +636,63 @@ public class AssemblyManifestTests
 	}
 
 	[Fact]
-	public Task GroupOnlyLibraryDefersUnusedGroupDiagnosticToHost()
+	public Task ReferencedGroupsDoNotProduceUnusedGroupWarnings()
 	{
 		(Compilation Output, GeneratorDriver Driver, string? Extensions) library = Generate("Contracts", shared);
 		library.Driver.GetRunResult().Diagnostics.ShouldNotContain(d => d.Id == "MINAPI006");
 		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", "", EmitReference(library.Output));
+		host.Driver.GetRunResult().Diagnostics.ShouldNotContain(d => d.Id == "MINAPI006");
 		return Verify(host.Driver);
+	}
+
+	[Fact]
+	public void TestHostReferencingApiWithoutOptInDoesNotWarnAboutApiGroups()
+	{
+		MetadataReference api = CompileLibrary("Api", FeatureWithValidator("public"));
+		var host = Generate("Host", "", api);
+
+		host.Driver.GetRunResult().Diagnostics.ShouldNotContain(d => d.Id == "MINAPI006");
+		host.Extensions!.ShouldNotContain("Contracts.Create");
+	}
+
+	[Fact]
+	public void HostWithOnlyLocalGroupWarnsForUnusedLocalAndSharedGroups()
+	{
+		MetadataReference api = CompileLibrary("Api", FeatureWithValidator("public"));
+		var host = Generate("Host", """
+			namespace Tests;
+			public class LocalGroup : IEndpointGroup
+			{
+				public static RouteGroupBuilder Configure(WebApplication app) => app.MapGroup("/local");
+			}
+			""", api);
+
+		string[] warnings = host.Driver.GetRunResult().Diagnostics.Where(d => d.Id == "MINAPI006").Select(d => d.GetMessage()).ToArray();
+		warnings.Length.ShouldBe(2);
+		warnings.ShouldContain(message => message.Contains("Tests.LocalGroup"));
+		warnings.ShouldContain(message => message.Contains("Contracts.BookingGroup"));
+		host.Extensions!.ShouldNotContain("Contracts.Create");
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void LocalOrIncludedEndpointWarnsOnlyForUnusedSharedGroup(bool includeFeature)
+	{
+		MetadataReference contracts = CompileLibrary("Contracts", shared + """
+
+			public class UnusedGroup : IEndpointGroup
+			{
+				public static RouteGroupBuilder Configure(WebApplication app) => app.MapGroup("/unused");
+			}
+			""");
+		var host = includeFeature
+			? Generate("Host", includeBookings, contracts, CompileLibrary("Bookings", feature, contracts))
+			: Generate("Host", feature, contracts);
+
+		Diagnostic warning = host.Driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI006");
+		warning.GetMessage().ShouldContain("Contracts.UnusedGroup");
+		host.Extensions!.ShouldContain("Contracts.BookingGroup");
 	}
 
 	[Fact]
