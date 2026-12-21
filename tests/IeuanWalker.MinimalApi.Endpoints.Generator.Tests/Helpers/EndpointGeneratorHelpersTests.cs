@@ -20,9 +20,9 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// GET: /users
 			RouteHandlerBuilder get_Users_0 = app
-				.MapGet("/users", async (
+				.MapGet("/users", static (
 					[FromServices] global::GetUsersEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(ct))
+					CancellationToken ct) => endpoint.Handle(ct))
 				.WithTags("Users")
 				.WithName("get_Users_e559a6a1e5a0b6f3");
 
@@ -52,10 +52,10 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// POST: /users
 			RouteHandlerBuilder post_Users_1 = app
-				.MapPost("/users", async (
+				.MapPost("/users", static (
 					global::CreateUserRequest request,
 					[FromServices] global::CreateUserEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(request, ct))
+					CancellationToken ct) => endpoint.Handle(request, ct))
 				.WithTags("Users")
 				.WithName("post_Users_2840f395858afadd");
 
@@ -86,10 +86,10 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// POST: /users
 			RouteHandlerBuilder post_Users_2 = app
-				.MapPost("/users", async (
+				.MapPost("/users", static (
 					[FromBody] global::CreateUserRequest request,
 					[FromServices] global::CreateUserEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(request, ct))
+					CancellationToken ct) => endpoint.Handle(request, ct))
 				.WithTags("Users")
 				.WithName("post_Users_2840f395858afadd");
 
@@ -120,10 +120,10 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// GET: /users/{id}
 			RouteHandlerBuilder get_Users_3 = app
-				.MapGet("/users/{id}", async (
+				.MapGet("/users/{id}", static (
 					[FromRoute] global::GetUserRequest request,
 					[FromServices] global::GetUserEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(request, ct))
+					CancellationToken ct) => endpoint.Handle(request, ct))
 				.WithTags("Users")
 				.WithName("get_Users_39442a95823d1e14");
 
@@ -154,10 +154,10 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// GET: /users/{id}
 			RouteHandlerBuilder get_Users_4 = app
-				.MapGet("/users/{id}", async (
+				.MapGet("/users/{id}", static (
 					[FromRoute(Name = "userId")] global::GetUserRequest request,
 					[FromServices] global::GetUserEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(request, ct))
+					CancellationToken ct) => endpoint.Handle(request, ct))
 				.WithTags("Users")
 				.WithName("get_Users_39442a95823d1e14");
 
@@ -192,10 +192,10 @@ public class EndpointGeneratorHelpersTests
 		string expected = $"""
 			// POST: /test
 			RouteHandlerBuilder post_Test_5 = app
-				.MapPost("/test", async (
+				.MapPost("/test", static (
 					{expectedAttribute}global::TestRequest request,
 					[FromServices] global::TestEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(request, ct))
+					CancellationToken ct) => endpoint.Handle(request, ct))
 				.WithTags("Test")
 				.WithName("post_Test_ab9cc7ebbb5bc243");
 
@@ -226,10 +226,10 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// POST: /users
 			RouteHandlerBuilder post_Users_6 = app
-				.MapPost("/users", async (
+				.MapPost("/users", static (
 					global::CreateUserRequest request,
 					[FromServices] global::CreateUserEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(request, ct))
+					CancellationToken ct) => endpoint.Handle(request, ct))
 				.WithTags("Users")
 				.WithName("post_Users_2840f395858afadd");
 
@@ -261,9 +261,9 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// GET: /api/v1/users
 			RouteHandlerBuilder get_Users_7 = userGroup
-				.MapGet("/users", async (
+				.MapGet("/users", static (
 					[FromServices] global::GetUsersEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(ct))
+					CancellationToken ct) => endpoint.Handle(ct))
 				.WithTags("Users")
 				.WithName("get_Users_e559a6a1e5a0b6f3");
 
@@ -293,9 +293,9 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// GET: /users
 			RouteHandlerBuilder get_Users_8 = app
-				.MapGet("/users", async (
+				.MapGet("/users", static (
 					[FromServices] global::GetUsersEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(ct))
+					CancellationToken ct) => endpoint.Handle(ct))
 				.WithTags("Users");
 
 			global::GetUsersEndpoint.Configure(get_Users_8);
@@ -326,9 +326,9 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// GET: /api/v1/users
 			RouteHandlerBuilder get_Users_9 = userGroup
-				.MapGet("/users", async (
+				.MapGet("/users", static (
 					[FromServices] global::GetUsersEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(ct))
+					CancellationToken ct) => endpoint.Handle(ct))
 				.WithTags("Users");
 
 			global::GetUsersEndpoint.Configure(get_Users_9);
@@ -357,9 +357,9 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// GET: /users
 			RouteHandlerBuilder get_Users_10 = app
-				.MapGet("/users", async (
+				.MapGet("/users", static (
 					[FromServices] global::GetUsersEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(ct))
+					CancellationToken ct) => endpoint.Handle(ct))
 				.WithName("get_Users_e559a6a1e5a0b6f3");
 
 			global::GetUsersEndpoint.Configure(get_Users_10);
@@ -390,9 +390,9 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// GET: /api/v1/users
 			RouteHandlerBuilder get_Users_11 = userGroup
-				.MapGet("/users", async (
+				.MapGet("/users", static (
 					[FromServices] global::GetUsersEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(ct))
+					CancellationToken ct) => endpoint.Handle(ct))
 				.WithName("get_Users_e559a6a1e5a0b6f3");
 
 			global::GetUsersEndpoint.Configure(get_Users_11);
@@ -425,10 +425,10 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// POST: /users
 			RouteHandlerBuilder post_Users_12 = app
-				.MapPost("/users", async (
+				.MapPost("/users", static (
 					global::CreateUserRequest request,
 					[FromServices] global::CreateUserEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(request, ct))
+					CancellationToken ct) => endpoint.Handle(request, ct))
 				.WithTags("Users")
 				.WithName("post_Users_2840f395858afadd")
 				.DisableValidation()
@@ -466,10 +466,10 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// POST: /users
 			RouteHandlerBuilder post_Users_13 = app
-				.MapPost("/users", async (
+				.MapPost("/users", static (
 					global::CreateUserRequest request,
 					[FromServices] global::CreateUserEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(request, ct))
+					CancellationToken ct) => endpoint.Handle(request, ct))
 				.WithTags("Users")
 				.WithName("post_Users_2840f395858afadd");
 
@@ -528,9 +528,9 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// GET: /users
 			RouteHandlerBuilder get_Users_14 = app
-				.MapGet("/users", async (
+				.MapGet("/users", static (
 					[FromServices] global::GetUsersEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(ct))
+					CancellationToken ct) => endpoint.Handle(ct))
 				.WithTags("Users")
 				.WithName("get_Users_e559a6a1e5a0b6f3");
 
@@ -564,9 +564,9 @@ public class EndpointGeneratorHelpersTests
 		string expected = $"""
 			// {httpVerb.ToString().ToUpper()}: /test
 			RouteHandlerBuilder {httpVerb.ToString().ToLower()}_Test_15 = app
-				.{expectedMapMethod}("/test", async (
+				.{expectedMapMethod}("/test", static (
 					[FromServices] global::TestEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(ct))
+					CancellationToken ct) => endpoint.Handle(ct))
 				.WithTags("Test")
 				.WithName("{httpVerb.ToString().ToLower()}_Test_ab9cc7ebbb5bc243");
 
@@ -598,9 +598,9 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// GET: /api/v1/users/{id}/posts/{postId}
 			RouteHandlerBuilder get_UsersPosts_16 = userGroup
-				.MapGet("/users/{id}/posts/{postId}", async (
+				.MapGet("/users/{id}/posts/{postId}", static (
 					[FromServices] global::GetUserPostEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(ct))
+					CancellationToken ct) => endpoint.Handle(ct))
 				.WithTags("Users")
 				.WithName("get_UsersPosts_553568546cd9e039");
 
@@ -643,9 +643,9 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// GET: /test
 			RouteHandlerBuilder get_Test_18 = app
-				.MapGet("/test", async (
+				.MapGet("/test", static (
 					[FromServices] global::TestEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(ct))
+					CancellationToken ct) => endpoint.Handle(ct))
 				.WithTags("Test")
 				.WithName("get_Test_ab9cc7ebbb5bc243");
 
@@ -675,10 +675,10 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// POST: /users
 			RouteHandlerBuilder post_Users_19 = app
-				.MapPost("/users", async (
+				.MapPost("/users", static (
 					global::CreateUserRequest request,
 					[FromServices] global::CreateUserEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(request, ct))
+					CancellationToken ct) => endpoint.Handle(request, ct))
 				.WithTags("Users")
 				.WithName("post_Users_2840f395858afadd");
 
@@ -709,9 +709,9 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// GET: /users
 			RouteHandlerBuilder get_Users_20 = app
-				.MapGet("/users", async (
+				.MapGet("/users", static (
 					[FromServices] global::GetUsersEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(ct))
+					CancellationToken ct) => endpoint.Handle(ct))
 				.WithTags("Users")
 				.WithName("get_Users_e559a6a1e5a0b6f3");
 
@@ -747,10 +747,10 @@ public class EndpointGeneratorHelpersTests
 		const string expected = """
 			// POST: /users
 			RouteHandlerBuilder post_Users_21 = app
-				.MapPost("/users", async (
+				.MapPost("/users", static (
 					global::CreateUserRequest request,
 					[FromServices] global::CreateUserEndpoint endpoint,
-					CancellationToken ct) => await endpoint.Handle(request, ct))
+					CancellationToken ct) => endpoint.Handle(request, ct))
 				.WithTags("Users")
 				.WithName("post_Users_2840f395858afadd")
 				.DisableValidation()

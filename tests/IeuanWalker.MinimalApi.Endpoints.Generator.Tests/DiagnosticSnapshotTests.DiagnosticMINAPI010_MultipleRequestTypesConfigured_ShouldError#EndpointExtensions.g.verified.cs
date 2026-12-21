@@ -29,10 +29,10 @@ public static class EndpointExtensions
 	{
 		// POST: /api/items
 		RouteHandlerBuilder post_Items_0 = app
-			.MapPost("/api/items", async (
+			.MapPost("/api/items", static (
 				global::TestNamespace.CreateRequest request,
 				[FromServices] global::TestNamespace.MultipleRequestTypesEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Items")
 			.WithName("post_Items_95bc87021f1ced59");
 

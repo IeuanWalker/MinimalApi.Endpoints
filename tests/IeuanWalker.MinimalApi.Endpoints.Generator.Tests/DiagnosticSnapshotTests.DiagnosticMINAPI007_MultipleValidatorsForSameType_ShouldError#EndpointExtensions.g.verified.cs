@@ -35,10 +35,10 @@ public static class EndpointExtensions
 	{
 		// POST: /api/val
 		RouteHandlerBuilder post_Val_0 = app
-			.MapPost("/api/val", async (
+			.MapPost("/api/val", static (
 				global::TestNamespace.CreateRequest request,
 				[FromServices] global::TestNamespace.ValidatorEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Val")
 			.WithName("post_Val_696480cd7ca9479f")
 			.DisableValidation()

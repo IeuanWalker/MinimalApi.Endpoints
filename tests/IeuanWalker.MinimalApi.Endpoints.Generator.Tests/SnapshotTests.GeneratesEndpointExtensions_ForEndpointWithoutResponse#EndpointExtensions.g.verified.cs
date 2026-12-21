@@ -29,10 +29,10 @@ public static class EndpointExtensions
 	{
 		// DELETE: /api/users/{id}
 		RouteHandlerBuilder delete_Users_0 = app
-			.MapDelete("/api/users/{id}", async (
+			.MapDelete("/api/users/{id}", static (
 				global::TestNamespace.DeleteUserRequest request,
 				[FromServices] global::TestNamespace.DeleteUserEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Users")
 			.WithName("delete_Users_bc960a1c9e6190ad");
 

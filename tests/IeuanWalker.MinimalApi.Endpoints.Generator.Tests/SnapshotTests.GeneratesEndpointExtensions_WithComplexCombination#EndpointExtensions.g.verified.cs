@@ -38,10 +38,10 @@ public static class EndpointExtensions
 
 		// POST: /api/v1/users/
 		RouteHandlerBuilder post_Users_0 = group_userEndpointGroup_0
-			.MapPost("/", async (
+			.MapPost("/", static (
 				[FromBody] global::TestNamespace.CreateUserRequest request,
 				[FromServices] global::TestNamespace.CreateUserEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.DisableValidation()
 			.AddEndpointFilter<FluentValidationFilter<global::TestNamespace.CreateUserRequest>>()
 			.ProducesValidationProblem();

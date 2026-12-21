@@ -39,9 +39,9 @@ public static class EndpointExtensions
 
 		// GET: /bookings/export
 		RouteHandlerBuilder get_BookingsExport_0 = group_bookingGroup_0
-			.MapGet("/export", async (
+			.MapGet("/export", static (
 				[FromServices] global::Reports.Export endpoint,
-				CancellationToken ct) => await endpoint.Handle(ct))
+				CancellationToken ct) => endpoint.Handle(ct))
 			.WithTags("Bookings")
 			.WithName("get_BookingsExport_db9cc429e1f5b0c2");
 
@@ -49,10 +49,10 @@ public static class EndpointExtensions
 
 		// POST: /bookings/create
 		RouteHandlerBuilder post_BookingsCreate_1 = group_bookingGroup_0
-			.MapPost("/create", async (
+			.MapPost("/create", static (
 				[FromBody] global::Contracts.Request request,
 				[FromServices] global::Bookings.Create endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Bookings")
 			.WithName("post_BookingsCreate_c04bea4e7a2d0d4a")
 			.DisableValidation()

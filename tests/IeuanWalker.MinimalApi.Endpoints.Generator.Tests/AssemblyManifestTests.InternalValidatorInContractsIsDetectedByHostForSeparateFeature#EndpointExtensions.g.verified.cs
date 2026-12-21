@@ -35,10 +35,10 @@ public static class EndpointExtensions
 
 		// POST: /bookings/create
 		RouteHandlerBuilder post_BookingsCreate_0 = group_bookingGroup_0
-			.MapPost("/create", async (
+			.MapPost("/create", static (
 				[FromBody] global::Contracts.Request request,
 				[FromServices] global::Bookings.Create endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Bookings")
 			.WithName("post_BookingsCreate_c04bea4e7a2d0d4a");
 

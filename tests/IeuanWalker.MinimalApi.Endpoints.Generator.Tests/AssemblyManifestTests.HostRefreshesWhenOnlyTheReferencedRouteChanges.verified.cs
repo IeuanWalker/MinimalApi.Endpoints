@@ -37,10 +37,10 @@ public static class EndpointExtensions
 
 		// POST: /bookings/reserve
 		RouteHandlerBuilder post_BookingsReserve_0 = group_bookingGroup_0
-			.MapPost("/reserve", async (
+			.MapPost("/reserve", static (
 				[FromBody] global::Contracts.Request request,
 				[FromServices] global::Bookings.Create endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Bookings")
 			.WithName("post_BookingsReserve_c04bea4e7a2d0d4a")
 			.DisableValidation()

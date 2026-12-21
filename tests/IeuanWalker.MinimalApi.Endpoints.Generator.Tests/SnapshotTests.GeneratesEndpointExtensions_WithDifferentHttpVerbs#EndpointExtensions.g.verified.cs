@@ -30,10 +30,10 @@ public static class EndpointExtensions
 	{
 		// PUT: /api/users/{id}
 		RouteHandlerBuilder put_Users_0 = app
-			.MapPut("/api/users/{id}", async (
+			.MapPut("/api/users/{id}", static (
 				global::TestNamespace.UpdateUserRequest request,
 				[FromServices] global::TestNamespace.UpdateUserEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Users")
 			.WithName("put_Users_22e72e5a22c54add");
 
@@ -41,10 +41,10 @@ public static class EndpointExtensions
 
 		// PATCH: /api/users/{id}
 		RouteHandlerBuilder patch_Users_1 = app
-			.MapPatch("/api/users/{id}", async (
+			.MapPatch("/api/users/{id}", static (
 				global::TestNamespace.PatchUserRequest request,
 				[FromServices] global::TestNamespace.PatchUserEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Users")
 			.WithName("patch_Users_78528eca55974a8f");
 
