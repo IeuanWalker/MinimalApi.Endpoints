@@ -1,7 +1,4 @@
 using IeuanWalker.MinimalApi.Endpoints.Generator.Helpers;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace IeuanWalker.MinimalApi.Endpoints.Generator.Tests.Helpers;
 
@@ -22,11 +19,11 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -47,11 +44,11 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -78,11 +75,11 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -111,11 +108,11 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -139,11 +136,11 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -178,11 +175,11 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -213,11 +210,11 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -247,11 +244,11 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -278,11 +275,11 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -306,17 +303,17 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
 		result.Value.requestType.ShouldBe(RequestBindingTypeEnum.FromQuery);
 		result.Value.name.ShouldBeNull();
-		diagnostics.ShouldBeEmpty();
+		diagnostics.ShouldHaveSingleItem().Id.ShouldBe("MINAPI017");
 	}
 
 	[Fact]
@@ -333,11 +330,11 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -397,11 +394,11 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -429,11 +426,11 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -454,11 +451,11 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -479,11 +476,11 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -506,11 +503,11 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -544,11 +541,11 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -577,28 +574,17 @@ public class RequestBindingTypeHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(RequestBindingTypeEnum requestType, string? name)? result = typeDeclaration.GetRequestTypeAndName(diagnostics);
+		(RequestBindingTypeEnum requestType, string? name)? result = parser.GetRequestTypeAndName(diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
 		result.Value.requestType.ShouldBe(RequestBindingTypeEnum.FromQuery);
 		result.Value.name.ShouldBeNull();
 		diagnostics.ShouldBeEmpty();
-	}
-
-	#endregion
-
-	#region Helper Methods
-
-	static TypeDeclarationSyntax ParseTypeDeclaration(string sourceCode)
-	{
-		SyntaxTree syntaxTree = CSharpSyntaxTree.ParseText(sourceCode);
-		CompilationUnitSyntax root = syntaxTree.GetCompilationUnitRoot();
-		return root.DescendantNodes().OfType<TypeDeclarationSyntax>().First();
 	}
 
 	#endregion

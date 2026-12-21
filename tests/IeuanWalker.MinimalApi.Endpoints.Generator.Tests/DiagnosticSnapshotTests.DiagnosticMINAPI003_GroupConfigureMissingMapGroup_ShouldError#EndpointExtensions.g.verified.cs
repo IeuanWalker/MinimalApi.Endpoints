@@ -5,41 +5,12 @@
 // </auto-generated>
 
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.AspNetCore.Routing;
-using System.Threading;
 
 namespace TestAssembly;
 
-#pragma warning disable ASP0018 // Disable specific ASP.NET analyzer that warns about unused route parameters in generated handlers
-
 public static class EndpointExtensions
 {
-	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
-	{
-		builder.Services.AddScoped<global::TestNamespace.GrouplessEndpoint>();
-
-		return builder;
-	}
-
-	public static WebApplication MapEndpoints(this WebApplication app)
-	{
-		// GET: /api/users/{id}
-		RouteHandlerBuilder get_Users_0 = app
-			.MapGet("/api/users/{id}", static (
-				global::TestNamespace.GetRequest request,
-				[FromServices] global::TestNamespace.GrouplessEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
-			.WithTags("Users")
-			.WithName("get_Users_5f07c4562441813f");
-
-		global::TestNamespace.GrouplessEndpoint.Configure(get_Users_0);
-
-		return app;
-	}
+	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder) => builder;
+	public static WebApplication MapEndpoints(this WebApplication app) => app;
 }
-
-#pragma warning restore ASP0018

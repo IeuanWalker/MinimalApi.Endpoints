@@ -1,45 +1,11 @@
 ﻿using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
-using IeuanWalker.MinimalApi.Endpoints.Generator.Extensions;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace IeuanWalker.MinimalApi.Endpoints.Generator.Helpers;
 
 static class WithNameHelpers
 {
-	public static string? GetWithName(this TypeDeclarationSyntax typeDeclaration)
-	{
-		MethodDeclarationSyntax? configureMethod = typeDeclaration.Members.GetConfigureMethod();
-
-		if (configureMethod is null)
-		{
-			return null;
-		}
-
-		// Look for WithName calls in the method body
-		IEnumerable<InvocationExpressionSyntax> withNameCalls = configureMethod.DescendantNodes()
-			.OfType<InvocationExpressionSyntax>()
-			.Where(invocation => invocation.Expression is MemberAccessExpressionSyntax memberAccess && memberAccess.Name.Identifier.ValueText == "WithName");
-
-		InvocationExpressionSyntax? firstWithNameCall = withNameCalls.FirstOrDefault();
-
-		if (firstWithNameCall?.ArgumentList.Arguments.Count > 0)
-		{
-			// Try to extract the name argument
-			ArgumentSyntax argument = firstWithNameCall.ArgumentList.Arguments[0];
-
-			if (argument.Expression is LiteralExpressionSyntax literal && literal.Token.IsKind(SyntaxKind.StringLiteralToken))
-			{
-				return literal.Token.ValueText;
-			}
-		}
-
-		return null;
-	}
-
 	public static string GenerateNamePrefix(HttpVerb verb, string pattern)
 	{
 		pattern = Regex.Replace(pattern, @"\{[^}]+\}", ""); // Remove route parameters

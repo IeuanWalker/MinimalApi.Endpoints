@@ -27,7 +27,7 @@ public class MapGroupHelpersTests
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = typeDeclaration.GetGroup(null, semanticModel, diagnostics);
+		string? result = new EndpointConfigurationParser(typeDeclaration, semanticModel).GetGroup(null, diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -52,7 +52,7 @@ public class MapGroupHelpersTests
 		INamedTypeSymbol mockEndpointGroupSymbol = CreateMockNamedTypeSymbol("TestEndpointGroup");
 
 		// Act
-		string? result = typeDeclaration.GetGroup(mockEndpointGroupSymbol, semanticModel, diagnostics);
+		string? result = new EndpointConfigurationParser(typeDeclaration, semanticModel).GetGroup(mockEndpointGroupSymbol, diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -79,7 +79,7 @@ public class MapGroupHelpersTests
 		INamedTypeSymbol mockEndpointGroupSymbol = CreateMockNamedTypeSymbol("TestEndpointGroup");
 
 		// Act
-		string? result = typeDeclaration.GetGroup(mockEndpointGroupSymbol, semanticModel, diagnostics);
+		string? result = new EndpointConfigurationParser(typeDeclaration, semanticModel).GetGroup(mockEndpointGroupSymbol, diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -113,7 +113,7 @@ public class MapGroupHelpersTests
 		INamedTypeSymbol mockEndpointGroupSymbol = CreateMockNamedTypeSymbol("TestEndpointGroup");
 
 		// Act
-		string? result = typeDeclaration.GetGroup(mockEndpointGroupSymbol, semanticModel, diagnostics);
+		string? result = new EndpointConfigurationParser(typeDeclaration, semanticModel).GetGroup(mockEndpointGroupSymbol, diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -141,7 +141,7 @@ public class MapGroupHelpersTests
 		INamedTypeSymbol mockEndpointGroupSymbol = CreateMockNamedTypeSymbol("TestEndpointGroup");
 
 		// Act
-		string? result = typeDeclaration.GetGroup(mockEndpointGroupSymbol, semanticModel, diagnostics);
+		string? result = new EndpointConfigurationParser(typeDeclaration, semanticModel).GetGroup(mockEndpointGroupSymbol, diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -169,7 +169,7 @@ public class MapGroupHelpersTests
 		INamedTypeSymbol mockEndpointGroupSymbol = CreateMockNamedTypeSymbol("TestEndpointGroup");
 
 		// Act
-		string? result = typeDeclaration.GetGroup(mockEndpointGroupSymbol, semanticModel, diagnostics);
+		string? result = new EndpointConfigurationParser(typeDeclaration, semanticModel).GetGroup(mockEndpointGroupSymbol, diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -194,11 +194,11 @@ public class MapGroupHelpersTests
 			}
 			""";
 
-		INamedTypeSymbol endpointGroupSymbol = CreateNamedTypeSymbolFromSource(endpointGroupSourceCode, "TestEndpointGroup");
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(endpointGroupSourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = endpointGroupSymbol.GetPatternFromEndpointGroup(diagnostics);
+		string? result = parser.GetPatternFromEndpointGroup("TestEndpointGroup", diagnostics);
 
 		// Assert
 		result.ShouldBe("/api/v1/test");
@@ -219,11 +219,11 @@ public class MapGroupHelpersTests
 			}
 			""";
 
-		INamedTypeSymbol endpointGroupSymbol = CreateNamedTypeSymbolFromSource(endpointGroupSourceCode, "TestEndpointGroup");
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(endpointGroupSourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = endpointGroupSymbol.GetPatternFromEndpointGroup(diagnostics);
+		string? result = parser.GetPatternFromEndpointGroup("TestEndpointGroup", diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -250,11 +250,11 @@ public class MapGroupHelpersTests
 			}
 			""";
 
-		INamedTypeSymbol endpointGroupSymbol = CreateNamedTypeSymbolFromSource(endpointGroupSourceCode, "TestEndpointGroup");
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(endpointGroupSourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = endpointGroupSymbol.GetPatternFromEndpointGroup(diagnostics);
+		string? result = parser.GetPatternFromEndpointGroup("TestEndpointGroup", diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -280,11 +280,11 @@ public class MapGroupHelpersTests
 			}
 			""";
 
-		INamedTypeSymbol endpointGroupSymbol = CreateNamedTypeSymbolFromSource(endpointGroupSourceCode, "TestEndpointGroup");
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(endpointGroupSourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = endpointGroupSymbol.GetPatternFromEndpointGroup(diagnostics);
+		string? result = parser.GetPatternFromEndpointGroup("TestEndpointGroup", diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -307,11 +307,11 @@ public class MapGroupHelpersTests
 			}
 			""";
 
-		INamedTypeSymbol endpointGroupSymbol = CreateNamedTypeSymbolFromSource(endpointGroupSourceCode, "TestEndpointGroup");
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(endpointGroupSourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = endpointGroupSymbol.GetPatternFromEndpointGroup(diagnostics);
+		string? result = parser.GetPatternFromEndpointGroup("TestEndpointGroup", diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -331,11 +331,11 @@ public class MapGroupHelpersTests
 			}
 			""";
 
-		INamedTypeSymbol endpointGroupSymbol = CreateNamedTypeSymbolFromSource(endpointGroupSourceCode, "TestEndpointGroup");
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(endpointGroupSourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = endpointGroupSymbol.GetPatternFromEndpointGroup(diagnostics);
+		string? result = parser.GetPatternFromEndpointGroup("TestEndpointGroup", diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -356,11 +356,11 @@ public class MapGroupHelpersTests
 			}
 			""";
 
-		INamedTypeSymbol endpointGroupSymbol = CreateNamedTypeSymbolFromSource(endpointGroupSourceCode, "TestEndpointGroup");
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(endpointGroupSourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = endpointGroupSymbol.GetPatternFromEndpointGroup(diagnostics);
+		string? result = parser.GetPatternFromEndpointGroup("TestEndpointGroup", diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -381,11 +381,11 @@ public class MapGroupHelpersTests
 			}
 			""";
 
-		INamedTypeSymbol endpointGroupSymbol = CreateNamedTypeSymbolFromSource(endpointGroupSourceCode, "TestEndpointGroup");
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(endpointGroupSourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = endpointGroupSymbol.GetPatternFromEndpointGroup(diagnostics);
+		string? result = parser.GetPatternFromEndpointGroup("TestEndpointGroup", diagnostics);
 
 		// Assert
 		result.ShouldBe("");
@@ -406,11 +406,11 @@ public class MapGroupHelpersTests
 			}
 			""";
 
-		INamedTypeSymbol endpointGroupSymbol = CreateNamedTypeSymbolFromSource(endpointGroupSourceCode, "TestEndpointGroup");
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(endpointGroupSourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = endpointGroupSymbol.GetPatternFromEndpointGroup(diagnostics);
+		string? result = parser.GetPatternFromEndpointGroup("TestEndpointGroup", diagnostics);
 
 		// Assert
 		result.ShouldBe("/");
@@ -431,11 +431,11 @@ public class MapGroupHelpersTests
 			}
 			""";
 
-		INamedTypeSymbol endpointGroupSymbol = CreateNamedTypeSymbolFromSource(endpointGroupSourceCode, "TestEndpointGroup");
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(endpointGroupSourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = endpointGroupSymbol.GetPatternFromEndpointGroup(diagnostics);
+		string? result = parser.GetPatternFromEndpointGroup("TestEndpointGroup", diagnostics);
 
 		// Assert
 		result.ShouldBe("/api/v1/users/{userId}/posts");
@@ -459,11 +459,11 @@ public class MapGroupHelpersTests
 			}
 			""";
 
-		INamedTypeSymbol endpointGroupSymbol = CreateNamedTypeSymbolFromSource(endpointGroupSourceCode, "TestEndpointGroup");
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(endpointGroupSourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = endpointGroupSymbol.GetPatternFromEndpointGroup(diagnostics);
+		string? result = parser.GetPatternFromEndpointGroup("TestEndpointGroup", diagnostics);
 
 		// Assert
 		result.ShouldBe("/api/v1/test");
@@ -490,11 +490,11 @@ public class MapGroupHelpersTests
 			}
 			""";
 
-		INamedTypeSymbol endpointGroupSymbol = CreateNamedTypeSymbolFromSource(endpointGroupSourceCode, "TestEndpointGroup");
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(endpointGroupSourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = endpointGroupSymbol.GetPatternFromEndpointGroup(diagnostics);
+		string? result = parser.GetPatternFromEndpointGroup("TestEndpointGroup", diagnostics);
 
 		// Assert
 		result.ShouldBe("/api/v1");
@@ -516,11 +516,11 @@ public class MapGroupHelpersTests
 			}
 			""";
 
-		INamedTypeSymbol endpointGroupSymbol = CreateNamedTypeSymbolFromSource(endpointGroupSourceCode, "TestEndpointGroup");
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(endpointGroupSourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = endpointGroupSymbol.GetPatternFromEndpointGroup(diagnostics);
+		string? result = parser.GetPatternFromEndpointGroup("TestEndpointGroup", diagnostics);
 
 		// Assert
 		result.ShouldBe("/api/nested");
@@ -550,11 +550,11 @@ public class MapGroupHelpersTests
 			}
 			""";
 
-		INamedTypeSymbol endpointGroupSymbol = CreateNamedTypeSymbolFromSource(endpointGroupSourceCode, "UsersEndpointGroup");
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(endpointGroupSourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = endpointGroupSymbol.GetPatternFromEndpointGroup(diagnostics);
+		string? result = parser.GetPatternFromEndpointGroup("TestEndpointGroup", diagnostics);
 
 		// Assert
 		result.ShouldBe("/api/v1/users");
@@ -576,11 +576,11 @@ public class MapGroupHelpersTests
 			}
 			""";
 
-		INamedTypeSymbol endpointGroupSymbol = CreateNamedTypeSymbolFromSource(endpointGroupSourceCode, "TestEndpointGroup");
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(endpointGroupSourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = endpointGroupSymbol.GetPatternFromEndpointGroup(diagnostics);
+		string? result = parser.GetPatternFromEndpointGroup("TestEndpointGroup", diagnostics);
 
 		// Assert
 		result.ShouldBe("/api/first");
@@ -610,11 +610,11 @@ public class MapGroupHelpersTests
 			}
 			""";
 
-		INamedTypeSymbol endpointGroupSymbol = CreateNamedTypeSymbolFromSource(endpointGroupSourceCode, "TestEndpointGroup");
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(endpointGroupSourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		string? result = endpointGroupSymbol.GetPatternFromEndpointGroup(diagnostics);
+		string? result = parser.GetPatternFromEndpointGroup("TestEndpointGroup", diagnostics);
 
 		// Assert
 		result.ShouldBe("/static");
@@ -656,25 +656,6 @@ public class MapGroupHelpersTests
 		SemanticModel semanticModel = compilation.GetSemanticModel(syntaxTree);
 		CompilationUnitSyntax root = syntaxTree.GetCompilationUnitRoot();
 		TypeDeclarationSyntax typeDeclaration = root.DescendantNodes().OfType<TypeDeclarationSyntax>().First();
-
-		return semanticModel.GetDeclaredSymbol(typeDeclaration) as INamedTypeSymbol
-			?? throw new InvalidOperationException($"Could not create symbol for {typeName}");
-	}
-
-	static INamedTypeSymbol CreateNamedTypeSymbolFromSource(string sourceCode, string typeName)
-	{
-		SyntaxTree syntaxTree = CSharpSyntaxTree.ParseText(sourceCode);
-
-		CSharpCompilation compilation = CSharpCompilation.Create(
-			"TestAssembly",
-			[syntaxTree],
-			[MetadataReference.CreateFromFile(typeof(object).Assembly.Location)]);
-
-		SemanticModel semanticModel = compilation.GetSemanticModel(syntaxTree);
-		CompilationUnitSyntax root = syntaxTree.GetCompilationUnitRoot();
-		TypeDeclarationSyntax typeDeclaration = root.DescendantNodes()
-			.OfType<TypeDeclarationSyntax>()
-			.First(t => t.Identifier.ValueText == typeName);
 
 		return semanticModel.GetDeclaredSymbol(typeDeclaration) as INamedTypeSymbol
 			?? throw new InvalidOperationException($"Could not create symbol for {typeName}");
