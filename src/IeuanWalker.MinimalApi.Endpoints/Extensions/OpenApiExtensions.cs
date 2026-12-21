@@ -64,7 +64,7 @@ public static class OpenApiExtensions
 					continue;
 				}
 
-				foreach (OpenApiMediaType mediaType in openApiResponse.Content?.Values ?? [])
+				foreach (OpenApiMediaType mediaType in (openApiResponse.Content?.Values ?? []).OfType<OpenApiMediaType>())
 				{
 					if (mediaType.Schema is null || SchemaAllowsNull(mediaType.Schema))
 					{

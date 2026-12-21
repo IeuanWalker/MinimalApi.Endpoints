@@ -12,7 +12,7 @@ public static class VersioningConfiguration
 {
 	public static IHostApplicationBuilder AddApiVersioning(this IHostApplicationBuilder builder)
 	{
-		builder.Services
+		IApiVersioningBuilder versioning = builder.Services
 			.AddApiVersioning(options =>
 			{
 				options.ReportApiVersions = true;
@@ -22,40 +22,69 @@ public static class VersioningConfiguration
 			{
 				config.GroupNameFormat = "'v'VVV";
 				config.SubstituteApiVersionInUrl = true;
-			})
-			.AddOpenApi(options =>
-			{
-				options.Document.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
-				options.Document.CreateSchemaReferenceId = jsonTypeInfo =>
-					OpenApiOptions.CreateDefaultSchemaReferenceId(jsonTypeInfo) is null
-						? null
-						: jsonTypeInfo.Type.FullName?.Replace('+', '.');
-				options.Document.AddDocumentTransformer((document, _, _) =>
-				{
-					document.Info = new OpenApiInfo
-					{
-						Title = "Test API",
-						Version = options.Description.ApiVersion.ToString(),
-						Description = "Example API demonstrating MinimalApi.Endpoints."
-					};
-
-					return Task.CompletedTask;
-				});
-				options.Document.EnhancePropertiesAndValidation();
 			});
+#if NET11_0_OR_GREATER
+		// Asp.Versioning.OpenApi 10 requires Microsoft.OpenApi 2.x.
+		foreach (ApiVersion version in versions)
+		{
+			builder.Services.AddOpenApi($"v{version.MajorVersion}", options => ConfigureDocument(options, version.ToString()));
+		}
+#else
+		versioning.AddOpenApi(options => ConfigureDocument(options.Document, options.Description.ApiVersion.ToString()));
+#endif
 
 		return builder;
+	}
+
+	static readonly ApiVersion[] versions = [new(1), new(2)];
+
+	static void ConfigureDocument(OpenApiOptions options, string version)
+	{
+		options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
+#if NET11_0_OR_GREATER
+		options.AddOperationTransformer((operation, _, _) =>
+		{
+			foreach (OpenApiParameter parameter in (operation.Parameters ?? []).OfType<OpenApiParameter>())
+			{
+				if (parameter.Name == "api-version" && parameter.Schema is OpenApiSchema schema)
+				{
+					parameter.Description = "The requested API version";
+					schema.Enum = [System.Text.Json.Nodes.JsonValue.Create($"{version}.0")];
+				}
+			}
+
+			return Task.CompletedTask;
+		});
+#endif
+		options.CreateSchemaReferenceId = jsonTypeInfo =>
+			OpenApiOptions.CreateDefaultSchemaReferenceId(jsonTypeInfo) is null
+				? null
+				: jsonTypeInfo.Type.FullName?.Replace('+', '.');
+		options.AddDocumentTransformer((document, _, _) =>
+		{
+			document.Info = new OpenApiInfo
+			{
+				Title = "Test API",
+				Version = version,
+				Description = "Example API demonstrating MinimalApi.Endpoints."
+			};
+
+			return Task.CompletedTask;
+		});
+		options.EnhancePropertiesAndValidation();
 	}
 
 	public static ApiVersionSet ApiVersionSet { get; set; } = null!;
 
 	public static WebApplication UseApiVersioning(this WebApplication app)
 	{
-		ApiVersionSet = app.NewApiVersionSet()
-			.HasApiVersion(new ApiVersion(1))
-			.HasApiVersion(new ApiVersion(2))
-			.ReportApiVersions()
-			.Build();
+		ApiVersionSetBuilder versions = app.NewApiVersionSet();
+		foreach (ApiVersion version in VersioningConfiguration.versions)
+		{
+			versions.HasApiVersion(version);
+		}
+
+		ApiVersionSet = versions.ReportApiVersions().Build();
 
 		return app;
 	}

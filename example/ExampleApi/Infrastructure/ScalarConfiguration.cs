@@ -11,7 +11,11 @@ static class ScalarConfiguration
 	{
 		IReadOnlyList<ApiVersionDescription> descriptions = app.DescribeApiVersions();
 
+#if NET11_0_OR_GREATER
+		app.MapOpenApi();
+#else
 		app.MapOpenApi().WithDocumentPerVersion();
+#endif
 		app.MapScalarApiReference((options, _) =>
 		{
 			for (int i = 0; i < descriptions.Count; i++)

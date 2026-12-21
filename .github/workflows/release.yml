@@ -5,11 +5,11 @@ on:
     types: [published]
 
 env:
-  NET_VERSION: 10.0.100
+  NET_VERSION: 11.0.100
   PROJECT_GENERATOR: 'src/IeuanWalker.MinimalApi.Endpoints.Generator/IeuanWalker.MinimalApi.Endpoints.Generator.csproj'
   PROJECT_LIBRARY: 'src/IeuanWalker.MinimalApi.Endpoints/IeuanWalker.MinimalApi.Endpoints.csproj'
   NUGET_PATH: 'D:/a/MinimalApi.Endpoints/MinimalApi.Endpoints/src/IeuanWalker.MinimalApi.Endpoints/bin/Release/IeuanWalker.MinimalApi.Endpoints.${{ github.event.release.tag_name }}.nupkg'
-  
+
 jobs:
   build-and-publish:
     permissions:
@@ -17,7 +17,7 @@ jobs:
     runs-on: windows-latest
     steps:
     - uses: actions/checkout@v3
-  
+
     - name: Setup .NET ${{ env.NET_VERSION }}
       uses: actions/setup-dotnet@v4
       with:
@@ -50,4 +50,4 @@ jobs:
         user: Ieuan
 
     - name: Publish
-      run: nuget push ${{ env.NUGET_PATH }} -Source 'https://api.nuget.org/v3/index.json' -ApiKey ${{steps.login.outputs.NUGET_API_KEY}} 
+      run: nuget push ${{ env.NUGET_PATH }} -Source 'https://api.nuget.org/v3/index.json' -ApiKey ${{steps.login.outputs.NUGET_API_KEY}}

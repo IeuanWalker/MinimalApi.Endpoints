@@ -21,6 +21,7 @@ public partial class OpenApiTests : IClassFixture<ExampleApiWebApplicationFactor
 
 		// Assert
 		await Verify(response)
+			.UniqueForTargetFrameworkAndVersion()
 			.IgnoreMember("Content-Length");
 	}
 

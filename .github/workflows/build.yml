@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  NET_VERSION: 10.0.100
+  NET_VERSION: 11.0.100
   NUGET_PATH: './**/IeuanWalker.MinimalApi.Endpoints.1.0.0.nupkg'
   MINIMUM_COVERAGE: 80
 
@@ -25,10 +25,12 @@ jobs:
     steps:
     - uses: actions/checkout@v3
 
-    - name: Setup .NET ${{ env.NET_VERSION }}
+    - name: Setup .NET 10 and 11
       uses: actions/setup-dotnet@v4
       with:
-        dotnet-version: ${{ env.NET_VERSION }}
+        dotnet-version: |
+          10.0.x
+          ${{ env.NET_VERSION }}
 
     - name: Restore dependencies
       run: dotnet restore

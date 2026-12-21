@@ -64,7 +64,7 @@ sealed class OpenApi31FileSchemaTransformer(bool enabled = true) : IOpenApiDocum
 		if (resolvedRequestBody is not OpenApiRequestBody openApiRequestBody ||
 			openApiRequestBody.Content is null ||
 			!openApiRequestBody.Content.ContainsKey(multipartFormData) ||
-			!openApiRequestBody.Content.TryGetValue(formUrlEncoded, out OpenApiMediaType? urlEncoded) ||
+			!openApiRequestBody.Content.TryGetValue(formUrlEncoded, out IOpenApiMediaType? urlEncoded) ||
 			urlEncoded.Schema is null)
 		{
 			return;
@@ -204,9 +204,9 @@ sealed class OpenApi31FileSchemaTransformer(bool enabled = true) : IOpenApiDocum
 		}
 	}
 
-	static void ProcessContent(IDictionary<string, OpenApiMediaType>? content, HashSet<IOpenApiSchema> visited, CancellationToken cancellationToken)
+	static void ProcessContent(IDictionary<string, IOpenApiMediaType>? content, HashSet<IOpenApiSchema> visited, CancellationToken cancellationToken)
 	{
-		foreach (OpenApiMediaType mediaType in content?.Values ?? [])
+		foreach (OpenApiMediaType mediaType in (content?.Values ?? []).OfType<OpenApiMediaType>())
 		{
 			ProcessSchema(mediaType.Schema, visited, cancellationToken);
 		}

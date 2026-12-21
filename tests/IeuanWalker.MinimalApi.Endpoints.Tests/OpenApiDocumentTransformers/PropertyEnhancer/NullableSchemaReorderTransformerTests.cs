@@ -222,7 +222,7 @@ public class NullableSchemaReorderTransformerTests
 		{
 			RequestBody = new OpenApiRequestBody
 			{
-				Content = new Dictionary<string, OpenApiMediaType>
+				Content = new Dictionary<string, IOpenApiMediaType>
 				{
 					["application/json"] = mediaType
 				}
@@ -659,9 +659,9 @@ public class NullableSchemaReorderTransformerTests
 				{
 					["parameter"] = new OpenApiParameter
 					{
-						Content = new Dictionary<string, OpenApiMediaType>
+						Content = new Dictionary<string, IOpenApiMediaType>
 						{
-							["application/json"] = new() { Schema = parameterRoot }
+							["application/json"] = new OpenApiMediaType { Schema = parameterRoot }
 						}
 					}
 				},
@@ -669,9 +669,9 @@ public class NullableSchemaReorderTransformerTests
 				{
 					["header"] = new OpenApiHeader
 					{
-						Content = new Dictionary<string, OpenApiMediaType>
+						Content = new Dictionary<string, IOpenApiMediaType>
 						{
-							["application/json"] = new() { Schema = headerRoot }
+							["application/json"] = new OpenApiMediaType { Schema = headerRoot }
 						}
 					}
 				}
@@ -832,7 +832,7 @@ public class NullableSchemaReorderTransformerTests
 
 		OpenApiRequestBody requestBody = new()
 		{
-			Content = new Dictionary<string, OpenApiMediaType>
+			Content = new Dictionary<string, IOpenApiMediaType>
 			{
 				["application/json"] = new OpenApiMediaType
 				{
@@ -886,7 +886,7 @@ public class NullableSchemaReorderTransformerTests
 
 		OpenApiResponse response = new()
 		{
-			Content = new Dictionary<string, OpenApiMediaType>
+			Content = new Dictionary<string, IOpenApiMediaType>
 			{
 				["application/json"] = new OpenApiMediaType
 				{
@@ -1065,7 +1065,7 @@ public class NullableSchemaReorderTransformerTests
 			],
 			RequestBody = new OpenApiRequestBody
 			{
-				Content = new Dictionary<string, OpenApiMediaType>
+				Content = new Dictionary<string, IOpenApiMediaType>
 				{
 					["application/json"] = new OpenApiMediaType
 					{
@@ -1087,7 +1087,7 @@ public class NullableSchemaReorderTransformerTests
 			{
 				["200"] = new OpenApiResponse
 				{
-					Content = new Dictionary<string, OpenApiMediaType>
+					Content = new Dictionary<string, IOpenApiMediaType>
 					{
 						["application/json"] = new OpenApiMediaType
 						{
@@ -1144,9 +1144,9 @@ public class NullableSchemaReorderTransformerTests
 					{
 						["200"] = new OpenApiResponse
 						{
-							Content = new Dictionary<string, OpenApiMediaType>
+							Content = new Dictionary<string, IOpenApiMediaType>
 							{
-								["application/json"] = new() { Schema = schema }
+								["application/json"] = new OpenApiMediaType { Schema = schema }
 							}
 						}
 					}

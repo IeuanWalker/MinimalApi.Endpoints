@@ -1,19 +1,24 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
 	<PropertyGroup>
-		<TargetFramework>net10.0</TargetFramework>
+		<TargetFrameworks>net10.0;net11.0</TargetFrameworks>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Description>Example API demonstrating MinimalApi.Endpoints.</Description>
+	</PropertyGroup>
+
+	<!-- .NET 11 registers each document explicitly until Asp.Versioning.OpenApi supports Microsoft.OpenApi 3.x. -->
+	<PropertyGroup Condition="'$(TargetFramework)' == 'net11.0'">
+		<NoWarn>$(NoWarn);AV0029;AV0030</NoWarn>
 	</PropertyGroup>
 
 	<ItemGroup>
 		<PackageReference Include="Asp.Versioning.Http" Version="10.2.3" />
 		<PackageReference Include="Asp.Versioning.Mvc" Version="10.2.1" />
 		<PackageReference Include="Asp.Versioning.Mvc.ApiExplorer" Version="10.2.1" />
-		<PackageReference Include="Asp.Versioning.OpenApi" Version="10.2.3" />
-		<PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
-		<PackageReference Include="Microsoft.OpenApi" Version="2.13.1" />
+		<PackageReference Include="Asp.Versioning.OpenApi" Condition="'$(TargetFramework)' == 'net10.0'" Version="10.2.3" />
+		<PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="$(AspNetCoreVersion)" />
+		<PackageReference Include="Microsoft.OpenApi" Version="$(MicrosoftOpenApiVersion)" />
 		<PackageReference Include="Scalar.AspNetCore" Version="3.6.0" />
 	</ItemGroup>
 

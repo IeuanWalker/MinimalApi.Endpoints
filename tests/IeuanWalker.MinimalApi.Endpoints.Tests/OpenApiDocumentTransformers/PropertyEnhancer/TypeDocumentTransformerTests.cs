@@ -748,7 +748,7 @@ public class TypeDocumentTransformerTests
 						{
 							RequestBody = new OpenApiRequestBody
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["multipart/form-data"] = new OpenApiMediaType
 									{
@@ -782,7 +782,7 @@ public class TypeDocumentTransformerTests
 		operation.ShouldNotBeNull();
 		OpenApiRequestBody? requestBody = operation.RequestBody as OpenApiRequestBody;
 		requestBody.ShouldNotBeNull();
-		OpenApiMediaType? media = requestBody.Content?["multipart/form-data"];
+		IOpenApiMediaType? media = requestBody.Content?["multipart/form-data"];
 		media.ShouldNotBeNull();
 		OpenApiSchema? schema = media.Schema as OpenApiSchema;
 		schema.ShouldNotBeNull();
@@ -812,7 +812,7 @@ public class TypeDocumentTransformerTests
 						{
 							RequestBody = new OpenApiRequestBody
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["multipart/form-data"] = new OpenApiMediaType
 									{
@@ -846,7 +846,7 @@ public class TypeDocumentTransformerTests
 		operation.ShouldNotBeNull();
 		OpenApiRequestBody? requestBody = operation.RequestBody as OpenApiRequestBody;
 		requestBody.ShouldNotBeNull();
-		OpenApiMediaType? media = requestBody.Content?["multipart/form-data"];
+		IOpenApiMediaType? media = requestBody.Content?["multipart/form-data"];
 		media.ShouldNotBeNull();
 		OpenApiSchema? schema = media.Schema as OpenApiSchema;
 		schema.ShouldNotBeNull();
@@ -876,7 +876,7 @@ public class TypeDocumentTransformerTests
 						{
 							RequestBody = new OpenApiRequestBody
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["multipart/form-data"] = new OpenApiMediaType
 									{
@@ -910,7 +910,7 @@ public class TypeDocumentTransformerTests
 		operation.ShouldNotBeNull();
 		OpenApiRequestBody? requestBody = operation.RequestBody as OpenApiRequestBody;
 		requestBody.ShouldNotBeNull();
-		OpenApiMediaType? media = requestBody.Content?["multipart/form-data"];
+		IOpenApiMediaType? media = requestBody.Content?["multipart/form-data"];
 		media.ShouldNotBeNull();
 		OpenApiSchema? schema = media.Schema as OpenApiSchema;
 		schema.ShouldNotBeNull();
@@ -2268,7 +2268,7 @@ public class TypeDocumentTransformerTests
 						{
 							RequestBody = new OpenApiRequestBody
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["multipart/form-data"] = new OpenApiMediaType
 									{
@@ -2331,7 +2331,7 @@ public class TypeDocumentTransformerTests
 						{
 							RequestBody = new OpenApiRequestBody
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["multipart/form-data"] = new OpenApiMediaType
 									{
@@ -2402,7 +2402,7 @@ public class TypeDocumentTransformerTests
 							{
 								["200"] = new OpenApiResponse
 								{
-									Content = new Dictionary<string, OpenApiMediaType>
+									Content = new Dictionary<string, IOpenApiMediaType>
 									{
 										["text/plain"] = new OpenApiMediaType
 										{

@@ -159,7 +159,7 @@ public class UnusedComponentsCleanupTransformerTests
 					{
 						RequestBody = new OpenApiRequestBody
 						{
-							Content = new Dictionary<string, OpenApiMediaType>
+							Content = new Dictionary<string, IOpenApiMediaType>
 							{
 								["application/json"] = new OpenApiMediaType
 								{
@@ -208,7 +208,7 @@ public class UnusedComponentsCleanupTransformerTests
 						{
 							["200"] = new OpenApiResponse
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["application/json"] = new OpenApiMediaType
 									{
@@ -357,7 +357,7 @@ public class UnusedComponentsCleanupTransformerTests
 						{
 							["200"] = new OpenApiResponse
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["application/json"] = new OpenApiMediaType { Schema = parentRef }
 								}
@@ -407,7 +407,7 @@ public class UnusedComponentsCleanupTransformerTests
 						{
 							["200"] = new OpenApiResponse
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["application/json"] = new OpenApiMediaType { Schema = arrayRef }
 								}
@@ -457,7 +457,7 @@ public class UnusedComponentsCleanupTransformerTests
 						{
 							["200"] = new OpenApiResponse
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["application/json"] = new OpenApiMediaType { Schema = compositeRef }
 								}
@@ -509,7 +509,7 @@ public class UnusedComponentsCleanupTransformerTests
 						{
 							["200"] = new OpenApiResponse
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["application/json"] = new OpenApiMediaType { Schema = unionRef }
 								}
@@ -562,7 +562,7 @@ public class UnusedComponentsCleanupTransformerTests
 						{
 							["200"] = new OpenApiResponse
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["application/json"] = new OpenApiMediaType { Schema = anyOfRef }
 								}
@@ -613,7 +613,7 @@ public class UnusedComponentsCleanupTransformerTests
 						{
 							["200"] = new OpenApiResponse
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["application/json"] = new OpenApiMediaType { Schema = dictRef }
 								}
@@ -663,7 +663,7 @@ public class UnusedComponentsCleanupTransformerTests
 						{
 							["200"] = new OpenApiResponse
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["application/json"] = new OpenApiMediaType { Schema = notRef }
 								}
@@ -761,7 +761,7 @@ public class UnusedComponentsCleanupTransformerTests
 					{
 						RequestBody = new OpenApiRequestBody
 						{
-							Content = new Dictionary<string, OpenApiMediaType>
+							Content = new Dictionary<string, IOpenApiMediaType>
 							{
 								["multipart/form-data"] = new OpenApiMediaType
 								{
@@ -825,7 +825,7 @@ public class UnusedComponentsCleanupTransformerTests
 					{
 						RequestBody = new OpenApiRequestBody
 						{
-							Content = new Dictionary<string, OpenApiMediaType>
+							Content = new Dictionary<string, IOpenApiMediaType>
 							{
 								["application/json"] = new OpenApiMediaType { Schema = requestRef }
 							}
@@ -834,7 +834,7 @@ public class UnusedComponentsCleanupTransformerTests
 						{
 							["200"] = new OpenApiResponse
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["application/json"] = new OpenApiMediaType { Schema = responseRef }
 								}
@@ -890,7 +890,7 @@ public class UnusedComponentsCleanupTransformerTests
 						{
 							["200"] = new OpenApiResponse
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["application/json"] = new OpenApiMediaType { Schema = userRef }
 								}
@@ -909,7 +909,7 @@ public class UnusedComponentsCleanupTransformerTests
 						{
 							["200"] = new OpenApiResponse
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["application/json"] = new OpenApiMediaType { Schema = productRef }
 								}
@@ -920,7 +920,7 @@ public class UnusedComponentsCleanupTransformerTests
 					{
 						RequestBody = new OpenApiRequestBody
 						{
-							Content = new Dictionary<string, OpenApiMediaType>
+							Content = new Dictionary<string, IOpenApiMediaType>
 							{
 								["application/json"] = new OpenApiMediaType { Schema = productRef }
 							}
@@ -936,7 +936,7 @@ public class UnusedComponentsCleanupTransformerTests
 					{
 						RequestBody = new OpenApiRequestBody
 						{
-							Content = new Dictionary<string, OpenApiMediaType>
+							Content = new Dictionary<string, IOpenApiMediaType>
 							{
 								["application/json"] = new OpenApiMediaType { Schema = orderRef }
 							}
@@ -1020,7 +1020,7 @@ public class UnusedComponentsCleanupTransformerTests
 						{
 							["200"] = new OpenApiResponse
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["application/json"] = new OpenApiMediaType
 									{
@@ -1084,7 +1084,7 @@ public class UnusedComponentsCleanupTransformerTests
 						{
 							["200"] = new OpenApiResponse
 							{
-								Content = new Dictionary<string, OpenApiMediaType>
+								Content = new Dictionary<string, IOpenApiMediaType>
 								{
 									["application/json"] = new OpenApiMediaType { Schema = nodeRef }
 								}

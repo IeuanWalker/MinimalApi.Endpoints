@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using ExampleApi.Endpoints.Validation.PostDataAnnotationsFromBody;
 
@@ -100,6 +101,7 @@ public class PostDataAnnotationsTests : IClassFixture<ExampleApiWebApplicationFa
 		HttpResponseMessage response = await _client.PostAsJsonAsync("/api/v1/validation/DataValidation", request, TestContext.Current.CancellationToken);
 
 		// Assert
+		response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 		await Verify(response)
 			.IgnoreMembers("Content-Length", "traceId");
 	}
