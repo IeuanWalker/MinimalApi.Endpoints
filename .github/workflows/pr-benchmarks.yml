@@ -1,0 +1,91 @@
+name: PR benchmarks
+
+on:
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-benchmarks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmarks:
+    name: Compare benchmarks (${{ matrix.framework }})
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      GIT_CONFIG_COUNT: 1
+      GIT_CONFIG_KEY_0: core.longpaths
+      GIT_CONFIG_VALUE_0: 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [ net10.0, net11.0 ]
+
+    steps:
+      - name: Check out PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: pr
+
+      - name: Check out PR base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
+          path: base
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.100
+
+      - name: Use the PR benchmark harness for both commits
+        shell: pwsh
+        run: |
+          # The base may predate this benchmark project. Use the same fixtures
+          # and settings in both builds to isolate changes in the library.
+          if (Test-Path base/benchmarks) { Remove-Item -Recurse -Force base/benchmarks }
+          Copy-Item -Recurse pr/benchmarks base/benchmarks
+
+      - name: Build and measure base and PR
+        shell: pwsh
+        env:
+          FRAMEWORK: ${{ matrix.framework }}
+        run: |
+          foreach ($revision in @('base', 'pr')) {
+            Push-Location $revision
+            try {
+              dotnet build benchmarks/EndpointBenchmarks.csproj -c Release -f $env:FRAMEWORK
+              if ($LASTEXITCODE -ne 0) { throw "Build failed for $revision" }
+              $artifacts = Join-Path $env:GITHUB_WORKSPACE "benchmark-results/$env:FRAMEWORK/$revision"
+              dotnet run -c Release -f $env:FRAMEWORK --no-build --project benchmarks -- --filter '*' --job Short --inProcess --exporters json --artifacts $artifacts
+              if ($LASTEXITCODE -ne 0) { throw "Benchmarks failed for $revision" }
+            }
+            finally { Pop-Location }
+          }
+
+      - name: Compare results
+        shell: pwsh
+        env:
+          FRAMEWORK: ${{ matrix.framework }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          $resultDir = "benchmark-results/$env:FRAMEWORK"
+          & ./pr/benchmarks/Compare-Benchmarks.ps1 -BasePath "$resultDir/base/results" -PullRequestPath "$resultDir/pr/results" -OutputPath "$resultDir/comparison.md" -Framework $env:FRAMEWORK -BaseRevision $env:BASE_SHA -PullRequestRevision $env:HEAD_SHA
+          Get-Content -LiteralPath "$resultDir/comparison.md" -Raw | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Upload benchmark reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmarks-${{ matrix.framework }}
+          path: benchmark-results/${{ matrix.framework }}
+          if-no-files-found: warn
