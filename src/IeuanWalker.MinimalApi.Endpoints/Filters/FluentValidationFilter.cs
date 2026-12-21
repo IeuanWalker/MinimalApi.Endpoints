@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace IeuanWalker.MinimalApi.Endpoints.Filters;
 
-public class FluentValidationFilter<T> : IEndpointFilter where T : class
+public class FluentValidationFilter<T> : IEndpointFilter
 {
 	readonly IValidator<T> _validator;
 
@@ -15,24 +15,21 @@ public class FluentValidationFilter<T> : IEndpointFilter where T : class
 
 	public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
 	{
-		T? obj = null;
 		for (int i = 0; i < context.Arguments.Count; i++)
 		{
-			if (context.Arguments[i] is T targetObj)
+			if (context.Arguments[i] is not T request)
 			{
-				obj = targetObj;
-				break;
+				continue;
 			}
-		}
 
-		if (obj is not null)
-		{
-			ValidationResult validationResult = await _validator.ValidateAsync(obj, context.HttpContext.RequestAborted);
+			ValidationResult validationResult = await _validator.ValidateAsync(request, context.HttpContext.RequestAborted);
 
 			if (!validationResult.IsValid)
 			{
 				return Results.ValidationProblem(validationResult.ToDictionary());
 			}
+
+			break;
 		}
 
 		return await next.Invoke(context);

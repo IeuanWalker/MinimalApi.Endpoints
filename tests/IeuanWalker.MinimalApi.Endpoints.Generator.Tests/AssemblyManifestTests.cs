@@ -526,6 +526,21 @@ public class AssemblyManifestTests
 	}
 
 	[Fact]
+	public void ValueTypeRequestWithReferencedValidatorCompilesAndIncludesFilter()
+	{
+		MetadataReference validators = CompileLibrary("Validators", "namespace Contracts; public class NumberValidator : Validator<int> { }");
+		string extensions = Generate("Host", """
+			internal class SaveNumber : IEndpointWithoutResponse<int>
+			{
+				public static void Configure(RouteHandlerBuilder builder) => builder.Post("/number").RequestFromBody();
+				public Task Handle(int request, CancellationToken ct) => Task.CompletedTask;
+			}
+			""", validators).Extensions.ShouldNotBeNull();
+
+		extensions.ShouldContain("FluentValidationFilter<global::System.Int32>");
+	}
+
+	[Fact]
 	public Task PrimitiveRequestsAndValidatorsCompileAcrossAssemblies()
 	{
 		MetadataReference featureLibrary = CompileLibrary("Feature", """

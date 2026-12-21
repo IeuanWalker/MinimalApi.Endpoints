@@ -17,6 +17,49 @@ public class FluentValidationFilterTests
 	}
 
 	[Fact]
+	public async Task InvokeAsync_WhenFirstMatchingArgumentIsZero_ValidatesDefaultValue()
+	{
+		InlineValidator<int> validator = new();
+		validator.RuleFor(value => value).GreaterThan(0);
+		FluentValidationFilter<int> filter = new(validator);
+		EndpointFilterInvocationContext context = EndpointFilterInvocationContext.Create(new DefaultHttpContext(), "other", 0, 1);
+		EndpointFilterDelegate next = Substitute.For<EndpointFilterDelegate>();
+
+		object? result = await filter.InvokeAsync(context, next);
+
+		(result as IStatusCodeHttpResult).ShouldNotBeNull().StatusCode.ShouldBe(StatusCodes.Status400BadRequest);
+		await next.DidNotReceive().Invoke(context);
+	}
+
+	[Fact]
+	public async Task InvokeAsync_WhenValueTypeArgumentIsMissing_DoesNotValidateDefaultValue()
+	{
+		IValidator<int> validator = Substitute.For<IValidator<int>>();
+		FluentValidationFilter<int> filter = new(validator);
+		EndpointFilterInvocationContext context = EndpointFilterInvocationContext.Create(new DefaultHttpContext(), "other");
+		EndpointFilterDelegate next = Substitute.For<EndpointFilterDelegate>();
+
+		await filter.InvokeAsync(context, next);
+
+		await validator.DidNotReceive().ValidateAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+		await next.Received(1).Invoke(context);
+	}
+
+	[Fact]
+	public async Task InvokeAsync_WhenFirstValueTypeArgumentIsValid_ContinuesWithoutValidatingLaterArguments()
+	{
+		InlineValidator<int> validator = new();
+		validator.RuleFor(value => value).GreaterThan(0);
+		FluentValidationFilter<int> filter = new(validator);
+		EndpointFilterInvocationContext context = EndpointFilterInvocationContext.Create(new DefaultHttpContext(), 1, 0);
+		EndpointFilterDelegate next = Substitute.For<EndpointFilterDelegate>();
+
+		await filter.InvokeAsync(context, next);
+
+		await next.Received(1).Invoke(context);
+	}
+
+	[Fact]
 	public async Task InvokeAsync_WhenNoMatchingArgument_CallsNextDelegate()
 	{
 		// Arrange
