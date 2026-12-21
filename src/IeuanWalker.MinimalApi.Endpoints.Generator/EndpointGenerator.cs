@@ -446,6 +446,12 @@ public partial class EndpointGenerator : IIncrementalGenerator
 					builder.AppendEmptyLine();
 				}
 
+				// Keep OpenAPI discovery independent of which endpoint first uses each model.
+				foreach (string model in validators.Select(v => v.ValidatedTypeName).Distinct(StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal))
+				{
+					builder.AppendLine($"global::IeuanWalker.MinimalApi.Endpoints.OpenApiExtensions.AddValidatorMetadata<global::{model}>(builder.Services);");
+				}
+
 				builder.AppendLine("return builder;");
 			}
 

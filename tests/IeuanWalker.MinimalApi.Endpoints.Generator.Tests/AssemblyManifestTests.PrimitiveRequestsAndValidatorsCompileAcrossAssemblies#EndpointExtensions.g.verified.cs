@@ -30,6 +30,9 @@ public static class EndpointExtensions
 		// Validators not directly related to an endpoints request model
 		builder.Services.AddSingleton<IValidator<global::System.Int32>, global::Feature.NumberValidator>();
 
+		global::IeuanWalker.MinimalApi.Endpoints.OpenApiExtensions.AddValidatorMetadata<global::System.Byte[]>(builder.Services);
+		global::IeuanWalker.MinimalApi.Endpoints.OpenApiExtensions.AddValidatorMetadata<global::System.Int32>(builder.Services);
+		global::IeuanWalker.MinimalApi.Endpoints.OpenApiExtensions.AddValidatorMetadata<global::System.String>(builder.Services);
 		return builder;
 	}
 

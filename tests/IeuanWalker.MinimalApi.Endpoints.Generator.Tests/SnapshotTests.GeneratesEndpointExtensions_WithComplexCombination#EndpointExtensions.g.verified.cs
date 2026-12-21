@@ -25,6 +25,7 @@ public static class EndpointExtensions
 		builder.Services.AddSingleton<IValidator<global::TestNamespace.CreateUserRequest>, global::TestNamespace.CreateUserRequestValidator>();
 		builder.Services.AddScoped<global::TestNamespace.CreateUserEndpoint>();
 
+		global::IeuanWalker.MinimalApi.Endpoints.OpenApiExtensions.AddValidatorMetadata<global::TestNamespace.CreateUserRequest>(builder.Services);
 		return builder;
 	}
 

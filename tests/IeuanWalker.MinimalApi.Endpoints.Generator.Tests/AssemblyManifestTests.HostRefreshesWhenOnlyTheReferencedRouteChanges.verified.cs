@@ -24,6 +24,7 @@ public static class EndpointExtensions
 		builder.Services.AddSingleton<IValidator<global::Contracts.Request>, global::Contracts.RequestValidator>();
 		builder.Services.AddScoped<global::Bookings.Create>();
 
+		global::IeuanWalker.MinimalApi.Endpoints.OpenApiExtensions.AddValidatorMetadata<global::Contracts.Request>(builder.Services);
 		return builder;
 	}
 
