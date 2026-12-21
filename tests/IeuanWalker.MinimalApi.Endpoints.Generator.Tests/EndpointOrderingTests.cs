@@ -1,6 +1,6 @@
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using System.Text.RegularExpressions;
 
 namespace IeuanWalker.MinimalApi.Endpoints.Generator.Tests;
 
@@ -46,8 +46,7 @@ public class EndpointOrderingTests
 		expandedNames.Skip(1).ShouldBe(originalNames);
 	}
 
-	static string[] GetOperationNames(string source) => Regex.Matches(source, "\\.WithName\\(\"([^\"]+)\"\\)")
-		.Select(match => match.Groups[1].Value).ToArray();
+	static string[] GetOperationNames(string source) => [.. Regex.Matches(source, "\\.WithName\\(\"([^\"]+)\"\\)").Select(match => match.Groups[1].Value)];
 
 	static string GenerateSource(params SyntaxTree[] trees) => TestHelper.GenerateExtensions(trees);
 

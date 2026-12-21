@@ -93,7 +93,7 @@ public partial class EndpointGenerator : IIncrementalGenerator
 		// Reading the same manifests creates fresh objects. Only changes to their values
 		// should invalidate registration when the host compilation changes.
 		IncrementalValueProvider<ImmutableArray<TypeInfo?>> references = context.CompilationProvider
-			.Select(static (c, ct) => IsLibrary(c) ? ImmutableArray<TypeInfo?>.Empty : ReadManifests(c, ct))
+			.Select(static (c, ct) => IsLibrary(c) ? [] : ReadManifests(c, ct))
 			.WithComparer(TypeInfoSequenceComparer.Instance);
 		IncrementalValueProvider<(string Name, bool IsLibrary)> target = context.CompilationProvider.Select(static (c, _) =>
 			(Name: c.Assembly.Name.Trim(), IsLibrary: IsLibrary(c)));

@@ -32,9 +32,8 @@ public class GroupedEndpointTagTests
 
 		string source = TestHelper.GenerateExtensions([group, .. endpoints]);
 
-		string[] tags = Regex.Matches(source, """\.WithTags\("([^"]+)"\)""")
-			.Select(match => match.Groups[1].Value).ToArray();
-		tags.ShouldBe(new[] { "Booking", "Booking", "Booking", "Booking", "Booking" });
+		string[] tags = [.. Regex.Matches(source, """\.WithTags\("([^"]+)"\)""").Select(match => match.Groups[1].Value)];
+		tags.ShouldBe(["Booking", "Booking", "Booking", "Booking", "Booking"]);
 
 		foreach (string child in children)
 		{
