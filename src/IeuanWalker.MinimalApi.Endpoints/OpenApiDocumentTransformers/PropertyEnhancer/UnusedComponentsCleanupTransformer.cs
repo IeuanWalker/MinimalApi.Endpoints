@@ -110,14 +110,14 @@ sealed class UnusedComponentsCleanupTransformer : IOpenApiDocumentTransformer
 		CollectContentSchemas(openApiRequestBody.Content, usedSchemaIds, document);
 	}
 
-	static void CollectContentSchemas(IDictionary<string, OpenApiMediaType>? content, HashSet<string> usedSchemaIds, OpenApiDocument document)
+	static void CollectContentSchemas(IDictionary<string, IOpenApiMediaType>? content, HashSet<string> usedSchemaIds, OpenApiDocument document)
 	{
 		if (content is null)
 		{
 			return;
 		}
 
-		foreach (KeyValuePair<string, OpenApiMediaType> contentItem in content)
+		foreach (KeyValuePair<string, IOpenApiMediaType> contentItem in content)
 		{
 			if (contentItem.Value.Schema is not null)
 			{

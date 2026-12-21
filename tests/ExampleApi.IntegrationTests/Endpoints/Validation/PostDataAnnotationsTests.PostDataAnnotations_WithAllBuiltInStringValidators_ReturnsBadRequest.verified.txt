@@ -18,19 +18,11 @@
           The AllBuiltInStringValidators field is not a valid fully-qualified http, https, or ftp URL.,
           The AllBuiltInStringValidators field is not a valid credit card number.
         ],
-        AllBuiltInNumberValidators: [
-          The field of type System.Decimal must be a string, array or ICollection type.,
-          The field of type System.Decimal must be a string, array or ICollection type.
-        ],
         NestedObject.AllBuiltInStringValidators: [
           The AllBuiltInStringValidators field is not a valid e-mail address.,
           The AllBuiltInStringValidators field is not a valid phone number.,
           The AllBuiltInStringValidators field is not a valid fully-qualified http, https, or ftp URL.,
           The AllBuiltInStringValidators field is not a valid credit card number.
-        ],
-        NestedObject.AllBuiltInNumberValidators: [
-          The field of type System.Decimal must be a string, array or ICollection type.,
-          The field of type System.Decimal must be a string, array or ICollection type.
         ]
       }
     }

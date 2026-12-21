@@ -1,4 +1,14 @@
 <Project>
+	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
+		<AspNetCoreVersion>10.0.16</AspNetCoreVersion>
+		<MicrosoftOpenApiVersion>2.13.1</MicrosoftOpenApiVersion>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(TargetFramework)' == 'net11.0'">
+		<AspNetCoreVersion>11.0.1</AspNetCoreVersion>
+		<MicrosoftOpenApiVersion>3.11.0</MicrosoftOpenApiVersion>
+	</PropertyGroup>
+
 	<PropertyGroup>
 		<Verify_SponsorshipExemption>OpenSource</Verify_SponsorshipExemption>
 		<Verify_SponsorshipExemptionUntil>2027-12</Verify_SponsorshipExemptionUntil>

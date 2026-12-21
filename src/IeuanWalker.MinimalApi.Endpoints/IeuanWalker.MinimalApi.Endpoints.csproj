@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFramework>net10.0</TargetFramework>
+		<TargetFrameworks>net10.0;net11.0</TargetFrameworks>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 	</PropertyGroup>
@@ -38,8 +38,8 @@
 
 	<ItemGroup>
 		<PackageReference Include="FluentValidation" Version="12.2.0" />
-		<PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
-		<PackageReference Include="Microsoft.OpenApi" Version="2.13.1" />
+		<PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="$(AspNetCoreVersion)" />
+		<PackageReference Include="Microsoft.OpenApi" Version="$(MicrosoftOpenApiVersion)" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -52,5 +52,8 @@
 
 	<ItemGroup>
 		<None Include="..\IeuanWalker.MinimalApi.Endpoints.Generator\bin\$(Configuration)\netstandard2.0\IeuanWalker.MinimalApi.Endpoints.Generator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+		<Using Include="Microsoft.OpenApi.OpenApiMediaType" Alias="IOpenApiMediaType" />
 	</ItemGroup>
 </Project>

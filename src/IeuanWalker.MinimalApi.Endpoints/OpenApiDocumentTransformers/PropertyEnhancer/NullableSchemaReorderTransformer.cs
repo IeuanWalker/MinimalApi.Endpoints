@@ -210,14 +210,14 @@ sealed class NullableSchemaReorderTransformer : IOpenApiDocumentTransformer
 		}
 	}
 
-	static void ProcessContent(IDictionary<string, OpenApiMediaType>? content, OpenApiDocument document, HashSet<IOpenApiSchema> visitedSchemas, CancellationToken cancellationToken)
+	static void ProcessContent(IDictionary<string, IOpenApiMediaType>? content, OpenApiDocument document, HashSet<IOpenApiSchema> visitedSchemas, CancellationToken cancellationToken)
 	{
 		if (content is null)
 		{
 			return;
 		}
 
-		foreach (OpenApiMediaType mediaType in content.Values)
+		foreach (OpenApiMediaType mediaType in content.Values.OfType<OpenApiMediaType>())
 		{
 			if (mediaType.Schema is not null)
 			{

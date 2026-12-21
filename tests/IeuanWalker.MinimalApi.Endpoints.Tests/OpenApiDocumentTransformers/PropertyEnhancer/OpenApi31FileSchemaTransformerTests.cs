@@ -71,7 +71,7 @@ public class OpenApi31FileSchemaTransformerTests
 		await new OpenApi31FileSchemaTransformer().TransformAsync(document, null!, CancellationToken.None);
 
 		OpenApiRequestBody requestBody = GetRequestBody(document);
-		IDictionary<string, OpenApiMediaType> content = requestBody.Content.ShouldNotBeNull();
+		IDictionary<string, IOpenApiMediaType> content = requestBody.Content.ShouldNotBeNull();
 		content.ShouldContainKey("multipart/form-data");
 		content.ShouldNotContainKey("application/x-www-form-urlencoded");
 	}
@@ -84,7 +84,7 @@ public class OpenApi31FileSchemaTransformerTests
 		await new OpenApi31FileSchemaTransformer().TransformAsync(document, null!, CancellationToken.None);
 
 		OpenApiRequestBody requestBody = GetRequestBody(document);
-		IDictionary<string, OpenApiMediaType> content = requestBody.Content.ShouldNotBeNull();
+		IDictionary<string, IOpenApiMediaType> content = requestBody.Content.ShouldNotBeNull();
 		content.ShouldContainKey("multipart/form-data");
 		content.ShouldContainKey("application/x-www-form-urlencoded");
 	}
@@ -108,10 +108,10 @@ public class OpenApi31FileSchemaTransformerTests
 					{
 						RequestBody = new OpenApiRequestBody
 						{
-							Content = new Dictionary<string, OpenApiMediaType>
+							Content = new Dictionary<string, IOpenApiMediaType>
 							{
-								["multipart/form-data"] = new() { Schema = reference },
-								["application/x-www-form-urlencoded"] = new() { Schema = reference }
+								["multipart/form-data"] = new OpenApiMediaType { Schema = reference },
+								["application/x-www-form-urlencoded"] = new OpenApiMediaType { Schema = reference }
 							}
 						}
 					}

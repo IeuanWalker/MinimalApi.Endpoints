@@ -5,7 +5,7 @@
       Content-Type: application/json; charset=utf-8
     },
     Value: {
-      openapi: 3.1.1,
+      openapi: 3.1.2,
       info: {
         title: Test API,
         description: Example API demonstrating MinimalApi.Endpoints.,
@@ -13,7 +13,7 @@
       },
       servers: [
         {
-          url: http://localhost/
+          url: http://localhost
         }
       ],
       paths: {
@@ -299,6 +299,9 @@
               }
             ],
             responses: {
+              200: {
+                description: OK
+              },
               400: {
                 description: Bad Request,
                 content: {
@@ -308,9 +311,6 @@
                     }
                   }
                 }
-              },
-              200: {
-                description: OK
               }
             }
           },
@@ -331,6 +331,9 @@
               required: true
             },
             responses: {
+              200: {
+                description: OK
+              },
               400: {
                 description: Bad Request,
                 content: {
@@ -340,9 +343,6 @@
                     }
                   }
                 }
-              },
-              200: {
-                description: OK
               }
             }
           }
@@ -399,9 +399,6 @@
                   }
                 }
               },
-              409: {
-                description: Conflict
-              },
               400: {
                 description: Bad Request,
                 content: {
@@ -411,6 +408,9 @@
                     }
                   }
                 }
+              },
+              409: {
+                description: Conflict
               }
             }
           }
@@ -424,9 +424,6 @@
             description: Exports all todos as a downloadable HTML file. Returns 204 No Content if no todos exist.,
             operationId: get_TodosExport_c4a02459a5ebdc2a,
             responses: {
-              204: {
-                description: No Content
-              },
               200: {
                 description: Downloadable HTML file containing all todos in a formatted table,
                 content: {
@@ -436,6 +433,9 @@
                     }
                   }
                 }
+              },
+              204: {
+                description: No Content
               },
               423: {
                 description: Locked
@@ -1425,6 +1425,9 @@ Validation rules:
               }
             ],
             responses: {
+              200: {
+                description: OK
+              },
               400: {
                 description: Bad Request,
                 content: {
@@ -1434,9 +1437,6 @@ Validation rules:
                     }
                   }
                 }
-              },
-              200: {
-                description: OK
               }
             }
           }
@@ -1463,6 +1463,9 @@ Validation rules:
               }
             ],
             responses: {
+              200: {
+                description: OK
+              },
               400: {
                 description: Bad Request,
                 content: {
@@ -1472,9 +1475,6 @@ Validation rules:
                     }
                   }
                 }
-              },
-              200: {
-                description: OK
               }
             }
           }
@@ -1813,6 +1813,9 @@ Validation rules:
               }
             ],
             responses: {
+              200: {
+                description: OK
+              },
               400: {
                 description: Bad Request,
                 content: {
@@ -1822,9 +1825,6 @@ Validation rules:
                     }
                   }
                 }
-              },
-              200: {
-                description: OK
               }
             }
           }
@@ -1885,6 +1885,9 @@ Validation rules:
               required: true
             },
             responses: {
+              200: {
+                description: OK
+              },
               400: {
                 description: Bad Request,
                 content: {
@@ -1894,9 +1897,6 @@ Validation rules:
                     }
                   }
                 }
-              },
-              200: {
-                description: OK
               }
             }
           }
@@ -1924,6 +1924,9 @@ Validation rules:
               required: true
             },
             responses: {
+              200: {
+                description: OK
+              },
               400: {
                 description: Bad Request,
                 content: {
@@ -1933,9 +1936,6 @@ Validation rules:
                     }
                   }
                 }
-              },
-              200: {
-                description: OK
               }
             }
           }
@@ -1958,6 +1958,9 @@ Validation rules:
               required: true
             },
             responses: {
+              200: {
+                description: OK
+              },
               400: {
                 description: Bad Request,
                 content: {
@@ -1967,9 +1970,6 @@ Validation rules:
                     }
                   }
                 }
-              },
-              200: {
-                description: OK
               }
             }
           }
@@ -2021,6 +2021,9 @@ Validation rules:
               required: true
             },
             responses: {
+              200: {
+                description: OK
+              },
               400: {
                 description: Bad Request,
                 content: {
@@ -2030,9 +2033,6 @@ Validation rules:
                     }
                   }
                 }
-              },
-              200: {
-                description: OK
               }
             }
           }
@@ -4149,8 +4149,6 @@ Validation rules:
 Validation rules:
 - Is required
 - Must be >= 10 and <= 25
-- Must be 3 characters or more
-- Must be 100 characters or fewer
               },
               requiredString: {
                 type: string,
@@ -4480,8 +4478,6 @@ Validation rules:
 Validation rules:
 - Is required
 - Must be >= 10 and <= 25
-- Must be 3 characters or more
-- Must be 100 characters or fewer
               },
               requiredString: {
                 type: string,
@@ -6026,13 +6022,10 @@ Validation rules:
       },
       tags: [
         {
-          name: Weatherforecast
+          name: Enum
         },
         {
           name: FileHandling
-        },
-        {
-          name: Enum
         },
         {
           name: Todos
@@ -6042,6 +6035,9 @@ Validation rules:
         },
         {
           name: Validation
+        },
+        {
+          name: Weatherforecast
         }
       ]
     }

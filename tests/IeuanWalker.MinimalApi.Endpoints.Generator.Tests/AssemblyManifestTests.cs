@@ -715,6 +715,7 @@ public class AssemblyManifestTests
 		string aspNetPath = Path.GetDirectoryName(typeof(Microsoft.AspNetCore.Builder.WebApplication).Assembly.Location)!;
 		string[] platform = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
 		return platform.Where(path => Path.GetFileName(path).StartsWith("System.", StringComparison.Ordinal)
+				|| Path.GetFileName(path).StartsWith("Microsoft.Extensions.", StringComparison.Ordinal)
 				|| Path.GetFileName(path) is "netstandard.dll" or "mscorlib.dll")
 			.Concat(Directory.EnumerateFiles(aspNetPath, "Microsoft.*.dll"))
 			.Append(typeof(IEndpointBase).Assembly.Location)

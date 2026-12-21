@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-This is a **C# source generator library** for ASP.NET Core that brings clean, class-based endpoints to Minimal APIs. The project targets **.NET 10.0** and uses modern C# features including file-scoped namespaces, collection expressions, and nullable reference types.
+This is a **C# source generator library** for ASP.NET Core that brings clean, class-based endpoints to Minimal APIs. The project targets **.NET 10 and .NET 11** and uses modern C# features including file-scoped namespaces, collection expressions, and nullable reference types.
 
 ### Repository Architecture
 

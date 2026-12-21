@@ -211,16 +211,16 @@ public class NullableSchemaNormalizationTransformerTests
 	{
 		OpenApiParameter parameter = new()
 		{
-			Content = new Dictionary<string, OpenApiMediaType>
+			Content = new Dictionary<string, IOpenApiMediaType>
 			{
-				["application/json"] = new() { Schema = CreateNullableSchema(JsonSchemaType.Integer) }
+				["application/json"] = new OpenApiMediaType { Schema = CreateNullableSchema(JsonSchemaType.Integer) }
 			}
 		};
 		OpenApiHeader header = new()
 		{
-			Content = new Dictionary<string, OpenApiMediaType>
+			Content = new Dictionary<string, IOpenApiMediaType>
 			{
-				["application/json"] = new() { Schema = CreateNullableSchema(JsonSchemaType.String) }
+				["application/json"] = new OpenApiMediaType { Schema = CreateNullableSchema(JsonSchemaType.String) }
 			}
 		};
 		OpenApiDocument document = new()
@@ -367,7 +367,7 @@ public class NullableSchemaNormalizationTransformerTests
 					{
 						["200"] = new OpenApiResponse
 						{
-							Content = new Dictionary<string, OpenApiMediaType> { ["application/json"] = mediaType }
+							Content = new Dictionary<string, IOpenApiMediaType> { ["application/json"] = mediaType }
 						}
 					}
 				}

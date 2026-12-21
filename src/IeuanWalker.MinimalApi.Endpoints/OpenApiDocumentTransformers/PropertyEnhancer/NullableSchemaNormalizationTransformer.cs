@@ -178,9 +178,9 @@ sealed class NullableSchemaNormalizationTransformer : IOpenApiDocumentTransforme
 		}
 	}
 
-	static void ProcessContent(IDictionary<string, OpenApiMediaType>? content, OpenApiComponents? components, HashSet<IOpenApiSchema> visitedSchemas, CancellationToken cancellationToken)
+	static void ProcessContent(IDictionary<string, IOpenApiMediaType>? content, OpenApiComponents? components, HashSet<IOpenApiSchema> visitedSchemas, CancellationToken cancellationToken)
 	{
-		foreach (OpenApiMediaType mediaType in content?.Values ?? [])
+		foreach (OpenApiMediaType mediaType in (content?.Values ?? []).OfType<OpenApiMediaType>())
 		{
 			if (mediaType.Schema is not null)
 			{

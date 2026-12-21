@@ -304,8 +304,7 @@ public partial class EndpointGenerator
 				return SymbolEqualityComparer.Default.Equals(resolved, definition);
 			}
 
-			INamedTypeSymbol[] candidates = compilation.GetTypesByMetadataName(metadataName)
-				.Where(t => compilation.IsSymbolAccessibleWithin(t, compilation.Assembly)).ToArray();
+			INamedTypeSymbol[] candidates = [.. compilation.GetTypesByMetadataName(metadataName).Where(t => compilation.IsSymbolAccessibleWithin(t, compilation.Assembly))];
 			resolved = candidates.Length == 1 ? candidates[0] : null;
 			resolvedTypes.Add(metadataName, resolved);
 			if (candidates.Length > 1)

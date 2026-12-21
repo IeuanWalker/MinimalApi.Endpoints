@@ -22,8 +22,6 @@ public class RequestModel
 
 	[Required]
 	[Range(10, 25)]
-	[MinLength(3)]
-	[MaxLength(100)]
 	public decimal? AllBuiltInNumberValidators { get; set; }
 
 	[Required]
@@ -164,8 +162,6 @@ public class NestedObjectModel
 
 	[Required]
 	[Range(10, 25)]
-	[MinLength(3)]
-	[MaxLength(100)]
 	public decimal? AllBuiltInNumberValidators { get; set; }
 
 	[Required]
