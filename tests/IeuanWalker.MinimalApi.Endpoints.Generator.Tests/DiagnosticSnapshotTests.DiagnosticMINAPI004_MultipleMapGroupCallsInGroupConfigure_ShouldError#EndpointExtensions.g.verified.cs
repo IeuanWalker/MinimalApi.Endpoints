@@ -29,10 +29,10 @@ public static class EndpointExtensions
 	{
 		// GET: /api/dup/{id}
 		RouteHandlerBuilder get_Dup_0 = app
-			.MapGet("/api/dup/{id}", async (
+			.MapGet("/api/dup/{id}", static (
 				global::TestNamespace.GetRequest request,
 				[FromServices] global::TestNamespace.DuplicateMapGroupEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Dup")
 			.WithName("get_Dup_6dfb7ca72ea9250b");
 

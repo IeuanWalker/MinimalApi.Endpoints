@@ -29,10 +29,10 @@ public static class EndpointExtensions
 	{
 		// POST: /api/files
 		RouteHandlerBuilder post_Files_0 = app
-			.MapPost("/api/files", async (
+			.MapPost("/api/files", static (
 				[FromForm] global::TestNamespace.UploadFileRequest request,
 				[FromServices] global::TestNamespace.UploadFileEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Files")
 			.WithName("post_Files_98d703020966b1b6");
 

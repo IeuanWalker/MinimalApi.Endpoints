@@ -29,10 +29,10 @@ public static class EndpointExtensions
 	{
 		// GET: /api/simple/{id}
 		RouteHandlerBuilder get_Simple_0 = app
-			.MapGet("/api/simple/{id}", async (
+			.MapGet("/api/simple/{id}", static (
 				global::TestNamespace.GetRequest request,
 				[FromServices] global::TestNamespace.SimpleEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Simple")
 			.WithName("get_Simple_50f65d8d0a064d4d");
 

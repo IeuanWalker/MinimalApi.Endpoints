@@ -29,9 +29,9 @@ public static class EndpointExtensions
 	{
 		// GET: /health
 		RouteHandlerBuilder get_Health_0 = app
-			.MapGet("/health", async (
+			.MapGet("/health", static (
 				[FromServices] global::TestNamespace.HealthCheckEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(ct))
+				CancellationToken ct) => endpoint.Handle(ct))
 			.WithTags("Health")
 			.WithName("get_Health_fc069b6e57de7abe");
 

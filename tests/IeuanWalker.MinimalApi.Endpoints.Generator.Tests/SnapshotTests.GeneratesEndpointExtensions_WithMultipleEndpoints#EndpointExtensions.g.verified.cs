@@ -31,10 +31,10 @@ public static class EndpointExtensions
 	{
 		// GET: /api/users
 		RouteHandlerBuilder get_Users_0 = app
-			.MapGet("/api/users", async (
+			.MapGet("/api/users", static (
 				global::TestNamespace.GetUsersRequest request,
 				[FromServices] global::TestNamespace.GetUsersEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Users")
 			.WithName("get_Users_4467917e333636ee");
 
@@ -42,10 +42,10 @@ public static class EndpointExtensions
 
 		// POST: /api/users
 		RouteHandlerBuilder post_Users_1 = app
-			.MapPost("/api/users", async (
+			.MapPost("/api/users", static (
 				global::TestNamespace.CreateUserRequest request,
 				[FromServices] global::TestNamespace.CreateUserEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Users")
 			.WithName("post_Users_5ad9da7b167973c0");
 
@@ -53,10 +53,10 @@ public static class EndpointExtensions
 
 		// DELETE: /api/users/{id}
 		RouteHandlerBuilder delete_Users_2 = app
-			.MapDelete("/api/users/{id}", async (
+			.MapDelete("/api/users/{id}", static (
 				global::TestNamespace.DeleteUserRequest request,
 				[FromServices] global::TestNamespace.DeleteUserEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Users")
 			.WithName("delete_Users_bc960a1c9e6190ad");
 

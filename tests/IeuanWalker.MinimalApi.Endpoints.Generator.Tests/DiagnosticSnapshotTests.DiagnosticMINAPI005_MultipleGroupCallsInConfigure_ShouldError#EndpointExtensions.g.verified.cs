@@ -29,10 +29,10 @@ public static class EndpointExtensions
 	{
 		// GET: /api/multi/{id}
 		RouteHandlerBuilder get_Multi_0 = app
-			.MapGet("/api/multi/{id}", async (
+			.MapGet("/api/multi/{id}", static (
 				global::TestNamespace.GetRequest request,
 				[FromServices] global::TestNamespace.MultipleGroupCallsEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Multi")
 			.WithName("get_Multi_4c38f9b96e962ee9");
 

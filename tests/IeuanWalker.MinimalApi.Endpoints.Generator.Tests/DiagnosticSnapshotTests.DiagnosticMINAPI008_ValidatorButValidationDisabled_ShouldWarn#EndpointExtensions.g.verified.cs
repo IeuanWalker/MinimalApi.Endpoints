@@ -34,10 +34,10 @@ public static class EndpointExtensions
 	{
 		// POST: /api/novalid
 		RouteHandlerBuilder post_Novalid_0 = app
-			.MapPost("/api/novalid", async (
+			.MapPost("/api/novalid", static (
 				global::TestNamespace.CreateRequest request,
 				[FromServices] global::TestNamespace.DisabledValidationEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Novalid")
 			.WithName("post_Novalid_cbdd019053081a5e");
 

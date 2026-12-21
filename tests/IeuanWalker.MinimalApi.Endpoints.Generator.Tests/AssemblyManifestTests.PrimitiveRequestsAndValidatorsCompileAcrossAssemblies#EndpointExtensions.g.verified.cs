@@ -37,10 +37,10 @@ public static class EndpointExtensions
 	{
 		// POST: /save
 		RouteHandlerBuilder post_Save_0 = app
-			.MapPost("/save", async (
+			.MapPost("/save", static (
 				[FromBody] global::System.String request,
 				[FromServices] global::Feature.Save endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Save")
 			.WithName("post_Save_f53e15d7ddd98071")
 			.DisableValidation()
@@ -52,10 +52,10 @@ public static class EndpointExtensions
 
 		// POST: /upload
 		RouteHandlerBuilder post_Upload_1 = app
-			.MapPost("/upload", async (
+			.MapPost("/upload", static (
 				[FromBody] global::System.Byte[] request,
 				[FromServices] global::Upload endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Upload")
 			.WithName("post_Upload_865e89de78d94c74")
 			.DisableValidation()

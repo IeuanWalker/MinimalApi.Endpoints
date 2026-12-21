@@ -37,10 +37,10 @@ public static class EndpointExtensions
 
 		// GET: /api/{id}
 		RouteHandlerBuilder get__0 = group_apiEndpointGroup_0
-			.MapGet("/{id}", async (
+			.MapGet("/{id}", static (
 				global::TestNamespace.GetUserRequest request,
 				[FromServices] global::TestNamespace.GetUserEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithName("get__9aef4d0a429b1017");
 
 		global::TestNamespace.GetUserEndpoint.Configure(get__0);
@@ -53,9 +53,9 @@ public static class EndpointExtensions
 
 		// GET: /users/
 		RouteHandlerBuilder get_Users_1 = group_usersEndpointGroup_1
-			.MapGet("/", async (
+			.MapGet("/", static (
 				[FromServices] global::TestNamespace.GetAllUsersEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(ct))
+				CancellationToken ct) => endpoint.Handle(ct))
 			.WithName("get_Users_72a78c04ef2f0485");
 
 		global::TestNamespace.GetAllUsersEndpoint.Configure(get_Users_1);
@@ -68,10 +68,10 @@ public static class EndpointExtensions
 
 		// GET: /v1/user/{id}
 		RouteHandlerBuilder get_User_2 = group_v1EndpointGroup_2
-			.MapGet("/user/{id}", async (
+			.MapGet("/user/{id}", static (
 				global::TestNamespace.GetUserRequest request,
 				[FromServices] global::TestNamespace.GetUserV1Endpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithName("get_User_16b2e3b845ce62a8");
 
 		global::TestNamespace.GetUserV1Endpoint.Configure(get_User_2);

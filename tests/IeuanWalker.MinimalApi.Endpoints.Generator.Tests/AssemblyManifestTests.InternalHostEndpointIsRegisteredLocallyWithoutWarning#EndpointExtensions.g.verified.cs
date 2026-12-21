@@ -29,9 +29,9 @@ public static class EndpointExtensions
 	{
 		// GET: /local
 		RouteHandlerBuilder get_Local_0 = app
-			.MapGet("/local", async (
+			.MapGet("/local", static (
 				[FromServices] global::LocalEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(ct))
+				CancellationToken ct) => endpoint.Handle(ct))
 			.WithTags("Local")
 			.WithName("get_Local_7c612a4d7eee97c1");
 

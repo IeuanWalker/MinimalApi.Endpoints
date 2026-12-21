@@ -33,10 +33,10 @@ public static class EndpointExtensions
 	{
 		// POST: /api/users
 		RouteHandlerBuilder post_Users_0 = app
-			.MapPost("/api/users", async (
+			.MapPost("/api/users", static (
 				global::TestNamespace.CreateUserRequest request,
 				[FromServices] global::TestNamespace.CreateUserEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Users")
 			.WithName("post_Users_5ad9da7b167973c0")
 			.DisableValidation()
@@ -47,10 +47,10 @@ public static class EndpointExtensions
 
 		// PUT: /api/users/{id}
 		RouteHandlerBuilder put_Users_1 = app
-			.MapPut("/api/users/{id}", async (
+			.MapPut("/api/users/{id}", static (
 				global::TestNamespace.UpdateUserRequest request,
 				[FromServices] global::TestNamespace.UpdateUserEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Users")
 			.WithName("put_Users_22e72e5a22c54add");
 

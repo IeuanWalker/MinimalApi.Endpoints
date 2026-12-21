@@ -29,10 +29,10 @@ public static class EndpointExtensions
 	{
 		// GET: /api/users
 		RouteHandlerBuilder get_Users_0 = app
-			.MapGet("/api/users", async (
+			.MapGet("/api/users", static (
 				global::TestNamespace.GetUsersRequest request,
 				[FromServices] global::TestNamespace.GetUsersEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Users")
 			.WithName("get_Users_4467917e333636ee");
 

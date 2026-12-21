@@ -32,10 +32,10 @@ public static class EndpointExtensions
 	{
 		// POST: /api/users
 		RouteHandlerBuilder post_Users_0 = app
-			.MapPost("/api/users", async (
+			.MapPost("/api/users", static (
 				global::TestNamespace.CreateUserRequest request,
 				[FromServices] global::TestNamespace.CreateUserEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Users")
 			.WithName("post_Users_5ad9da7b167973c0")
 			.DisableValidation()

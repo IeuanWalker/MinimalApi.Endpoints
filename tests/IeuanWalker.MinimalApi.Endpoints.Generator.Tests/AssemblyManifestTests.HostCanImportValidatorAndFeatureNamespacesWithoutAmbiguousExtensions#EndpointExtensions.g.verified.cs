@@ -32,10 +32,10 @@ public static class EndpointExtensions
 	{
 		// POST: /save
 		RouteHandlerBuilder post_Save_0 = app
-			.MapPost("/save", async (
+			.MapPost("/save", static (
 				global::Shared.Input request,
 				[FromServices] global::Feature.Save endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Save")
 			.WithName("post_Save_f53e15d7ddd98071")
 			.DisableValidation()

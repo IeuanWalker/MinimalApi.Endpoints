@@ -29,10 +29,10 @@ public static class EndpointExtensions
 	{
 		// GET: /
 		RouteHandlerBuilder get__0 = app
-			.MapGet("/", async (
+			.MapGet("/", static (
 				global::TestNamespace.RootRequest request,
 				[FromServices] global::TestNamespace.RootEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithName("get__d5231b4c7421c540");
 
 		global::TestNamespace.RootEndpoint.Configure(get__0);

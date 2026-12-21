@@ -29,10 +29,10 @@ public static class EndpointExtensions
 	{
 		// PUT: /api/items/{id}
 		RouteHandlerBuilder put_Items_0 = app
-			.MapPut("/api/items/{id}", async (
+			.MapPut("/api/items/{id}", static (
 				global::TestNamespace.UpdateRequest request,
 				[FromServices] global::TestNamespace.ChainedRequestTypesEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(request, ct))
+				CancellationToken ct) => endpoint.Handle(request, ct))
 			.WithTags("Items");
 
 		global::TestNamespace.ChainedRequestTypesEndpoint.Configure(put_Items_0);

@@ -30,9 +30,9 @@ public static class EndpointExtensions
 	{
 		// GET: /First
 		RouteHandlerBuilder get_First_0 = app
-			.MapGet("/First", async (
+			.MapGet("/First", static (
 				[FromServices] global::Common.FirstEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(ct))
+				CancellationToken ct) => endpoint.Handle(ct))
 			.WithTags("First")
 			.WithName("get_First_d097c3c3c1f81cff");
 
@@ -40,9 +40,9 @@ public static class EndpointExtensions
 
 		// GET: /Second
 		RouteHandlerBuilder get_Second_1 = app
-			.MapGet("/Second", async (
+			.MapGet("/Second", static (
 				[FromServices] global::Common.SecondEndpoint endpoint,
-				CancellationToken ct) => await endpoint.Handle(ct))
+				CancellationToken ct) => endpoint.Handle(ct))
 			.WithTags("Second")
 			.WithName("get_Second_1bb75c129a5417c6");
 

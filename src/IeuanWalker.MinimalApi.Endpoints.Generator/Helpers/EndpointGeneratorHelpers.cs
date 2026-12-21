@@ -14,7 +14,7 @@ static class EndpointGeneratorHelpers
 
 		builder.AppendLine($"RouteHandlerBuilder {variableName} = {group?.groupName ?? "app"}");
 		builder.IncreaseIndent();
-		builder.AppendLine($".{endpoint.HttpVerb.ToMap()}(\"{endpoint.RoutePattern}\", async (");
+		builder.AppendLine($".{endpoint.HttpVerb.ToMap()}(\"{endpoint.RoutePattern}\", static (");
 
 		builder.IncreaseIndent();
 
@@ -23,7 +23,7 @@ static class EndpointGeneratorHelpers
 			builder.AppendLine($"{endpoint.GetBindingType()}global::{endpoint.RequestType} request,");
 		}
 		builder.AppendLine($"[FromServices] global::{endpoint.TypeName} endpoint,");
-		builder.Append($"CancellationToken ct) => await endpoint.Handle({(endpoint.RequestType is not null ? "request, " : string.Empty)}ct))");
+		builder.Append($"CancellationToken ct) => endpoint.Handle({(endpoint.RequestType is not null ? "request, " : string.Empty)}ct))");
 
 		builder.DecreaseIndent();
 
