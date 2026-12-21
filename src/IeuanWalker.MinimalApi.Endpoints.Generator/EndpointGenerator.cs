@@ -113,7 +113,7 @@ public partial class EndpointGenerator : IIncrementalGenerator
 		{
 			((ImmutableArray<TypeInfo?> localTypes, ImmutableArray<TypeInfo?> imported), (string? assemblyName, bool isLibrary)) = input;
 			// Resolve groups and validators after merging, since each may live in a different project.
-			Execute(localTypes.AddRange(imported), assemblyName, spc, isLibrary);
+			Execute(localTypes, imported, assemblyName, spc, isLibrary);
 		});
 	}
 
@@ -237,8 +237,9 @@ public partial class EndpointGenerator : IIncrementalGenerator
 			responseType is INamedTypeSymbol namedType && namedType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
 	}
 
-	static void Execute(ImmutableArray<TypeInfo?> typeInfos, string assemblyName, SourceProductionContext context, bool isLibrary)
+	static void Execute(ImmutableArray<TypeInfo?> localTypes, ImmutableArray<TypeInfo?> imported, string assemblyName, SourceProductionContext context, bool isLibrary)
 	{
+		ImmutableArray<TypeInfo?> typeInfos = localTypes.AddRange(imported);
 		bool hasTypeCollision = false;
 		foreach (DiagnosticInfo diagnosticInfo in typeInfos.Where(x => x is not null).SelectMany(x => x?.Diagnostics))
 		{
@@ -275,20 +276,17 @@ public partial class EndpointGenerator : IIncrementalGenerator
 				context.ReportDiagnostic(Diagnostic.Create(missingGroup, endpoint.Location.ToLocation(), endpoint.Group, endpoint.TypeName));
 				allEndpoints.Remove(endpoint);
 			}
-		}
 
-		// A library may supply groups solely for use by another project.
-		IEnumerable<string?> usedGroups = allEndpoints
-			.Select(e => e.Group)
-			.Where(g => g is not null)
-			.Distinct();
-
-		foreach (EndpointGroupInfo group in allEndpointGroups.Where(g => !isLibrary && !usedGroups.Contains(g.TypeName)))
-		{
-			context.ReportDiagnostic(Diagnostic.Create(
-					unusedGroupDescriptor,
-					group.Location.ToLocation(),
-					group.TypeName));
+			// Referenced groups are imported even when their endpoints are not selected.
+			// Only the host's own groups can be diagnosed as unused here.
+			HashSet<string> usedGroups = new(allEndpoints.Select(e => e.Group).OfType<string>(), StringComparer.Ordinal);
+			foreach (EndpointGroupInfo group in localTypes.OfType<EndpointGroupInfo>())
+			{
+				if (!usedGroups.Contains(group.TypeName))
+				{
+					context.ReportDiagnostic(Diagnostic.Create(unusedGroupDescriptor, group.Location.ToLocation(), group.TypeName));
+				}
+			}
 		}
 
 		// Handle duplicate validators

@@ -636,12 +636,30 @@ public class AssemblyManifestTests
 	}
 
 	[Fact]
-	public Task GroupOnlyLibraryDefersUnusedGroupDiagnosticToHost()
+	public Task ReferencedGroupsDoNotProduceUnusedGroupWarnings()
 	{
 		(Compilation Output, GeneratorDriver Driver, string? Extensions) library = Generate("Contracts", shared);
 		library.Driver.GetRunResult().Diagnostics.ShouldNotContain(d => d.Id == "MINAPI006");
 		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", "", EmitReference(library.Output));
+		host.Driver.GetRunResult().Diagnostics.ShouldNotContain(d => d.Id == "MINAPI006");
 		return Verify(host.Driver);
+	}
+
+	[Fact]
+	public void HostWithoutOptInWarnsOnlyForItsOwnUnusedGroups()
+	{
+		MetadataReference api = CompileLibrary("Api", FeatureWithValidator("public"));
+		var host = Generate("Host", """
+			namespace Tests;
+			public class LocalGroup : IEndpointGroup
+			{
+				public static RouteGroupBuilder Configure(WebApplication app) => app.MapGroup("/local");
+			}
+			""", api);
+
+		Diagnostic warning = host.Driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI006");
+		warning.GetMessage().ShouldContain("Tests.LocalGroup");
+		host.Extensions!.ShouldNotContain("Contracts.Create");
 	}
 
 	[Fact]
