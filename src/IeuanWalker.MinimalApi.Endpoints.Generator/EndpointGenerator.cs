@@ -268,7 +268,9 @@ public partial class EndpointGenerator : IIncrementalGenerator
 		List<AbstractValidatorInfo> allAbstractValidators = [.. typeInfos.OfType<AbstractValidatorInfo>()];
 
 		// Only the host has the complete set of groups, including those declared in other projects.
-		if (!isLibrary)
+		// A test runner can reference API groups transitively without hosting any routes.
+		// allEndpoints contains local endpoints and those explicitly included by this host.
+		if (!isLibrary && (allEndpoints.Count > 0 || localTypes.Any(t => t is EndpointGroupInfo)))
 		{
 			HashSet<string> groups = new(allEndpointGroups.Select(g => g.TypeName), StringComparer.Ordinal);
 			foreach (EndpointInfo endpoint in allEndpoints.Where(e => e.Group is not null && !groups.Contains(e.Group)).ToArray())
@@ -277,12 +279,10 @@ public partial class EndpointGenerator : IIncrementalGenerator
 				allEndpoints.Remove(endpoint);
 			}
 
-			// Referenced groups are imported even when their endpoints are not selected.
-			// Only the host's own groups can be diagnosed as unused here.
-			HashSet<string> usedGroups = new(allEndpoints.Select(e => e.Group).OfType<string>(), StringComparer.Ordinal);
-			foreach (EndpointGroupInfo group in localTypes.OfType<EndpointGroupInfo>())
+			groups.ExceptWith(allEndpoints.Select(e => e.Group).OfType<string>());
+			foreach (EndpointGroupInfo group in allEndpointGroups)
 			{
-				if (!usedGroups.Contains(group.TypeName))
+				if (groups.Contains(group.TypeName))
 				{
 					context.ReportDiagnostic(Diagnostic.Create(unusedGroupDescriptor, group.Location.ToLocation(), group.TypeName));
 				}
