@@ -4,11 +4,20 @@ using Microsoft.CodeAnalysis;
 
 namespace IeuanWalker.MinimalApi.Endpoints.Generator;
 
-sealed class TypeInfoSequenceComparer : IEqualityComparer<ImmutableArray<TypeInfo?>>
+sealed class TypeInfoSequenceComparer : IEqualityComparer<ImmutableArray<TypeInfo>>
 {
-	public static readonly TypeInfoSequenceComparer Instance = new();
+	public static readonly TypeInfoSequenceComparer Instance = new(includeDiagnostics: true);
+	// Only apply this after diagnostics have been separated from the generated source.
+	public static readonly TypeInfoSequenceComparer ForEmission = new(includeDiagnostics: false);
 
-	public bool Equals(ImmutableArray<TypeInfo?> x, ImmutableArray<TypeInfo?> y)
+	readonly bool _includeDiagnostics;
+
+	TypeInfoSequenceComparer(bool includeDiagnostics)
+	{
+		_includeDiagnostics = includeDiagnostics;
+	}
+
+	public bool Equals(ImmutableArray<TypeInfo> x, ImmutableArray<TypeInfo> y)
 	{
 		if (x == y)
 		{
@@ -30,27 +39,17 @@ sealed class TypeInfoSequenceComparer : IEqualityComparer<ImmutableArray<TypeInf
 		return true;
 	}
 
-	static bool SameType(TypeInfo? x, TypeInfo? y)
+	bool SameType(TypeInfo x, TypeInfo y)
 	{
 		if (ReferenceEquals(x, y))
 		{
 			return true;
 		}
 
-		if (x is null || y is null || x.GetType() != y.GetType() || x.TypeName != y.TypeName ||
-			x.Location != y.Location || x.Diagnostics.Count != y.Diagnostics.Count)
+		if (x.GetType() != y.GetType() || x.TypeName != y.TypeName ||
+			(_includeDiagnostics && !SameDiagnostics(x, y)))
 		{
 			return false;
-		}
-
-		for (int i = 0; i < x.Diagnostics.Count; i++)
-		{
-			DiagnosticInfo left = x.Diagnostics[i];
-			DiagnosticInfo right = y.Diagnostics[i];
-			if (DiagnosticKey(left) != DiagnosticKey(right) || !left.MessageArgs.SequenceEqual(right.MessageArgs))
-			{
-				return false;
-			}
 		}
 
 		return (x, y) switch
@@ -65,6 +64,26 @@ sealed class TypeInfoSequenceComparer : IEqualityComparer<ImmutableArray<TypeInf
 		};
 	}
 
+	static bool SameDiagnostics(TypeInfo x, TypeInfo y)
+	{
+		if (x.Location != y.Location || x.Diagnostics.Count != y.Diagnostics.Count)
+		{
+			return false;
+		}
+
+		for (int i = 0; i < x.Diagnostics.Count; i++)
+		{
+			DiagnosticInfo left = x.Diagnostics[i];
+			DiagnosticInfo right = y.Diagnostics[i];
+			if (DiagnosticKey(left) != DiagnosticKey(right) || !left.MessageArgs.SequenceEqual(right.MessageArgs))
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
 	static (HttpVerb, string, string?, string?, string?) RouteKey(EndpointInfo e) =>
 		(e.HttpVerb, e.RoutePattern, e.WithName, e.WithTags, e.Group);
 
@@ -76,7 +95,7 @@ sealed class TypeInfoSequenceComparer : IEqualityComparer<ImmutableArray<TypeInf
 	static (string, string, string, string, DiagnosticSeverity, CachableLocation) DiagnosticKey(DiagnosticInfo d) =>
 		(d.Id, d.Title, d.MessageFormat, d.Category, d.Severity, d.Location);
 
-	public int GetHashCode(ImmutableArray<TypeInfo?> items)
+	public int GetHashCode(ImmutableArray<TypeInfo> items)
 	{
 		if (items.IsDefault)
 		{
@@ -84,14 +103,9 @@ sealed class TypeInfoSequenceComparer : IEqualityComparer<ImmutableArray<TypeInf
 		}
 
 		int hash = 17;
-		foreach (TypeInfo? item in items)
+		foreach (TypeInfo item in items)
 		{
 			hash = unchecked(hash * 31);
-			if (item is null)
-			{
-				continue;
-			}
-
 			int metadata = item switch
 			{
 				EndpointInfo endpoint => (RouteKey(endpoint), HandlerKey(endpoint)).GetHashCode(),
@@ -100,7 +114,13 @@ sealed class TypeInfoSequenceComparer : IEqualityComparer<ImmutableArray<TypeInf
 				AbstractValidatorInfo validator => validator.ValidatedTypeName.GetHashCode(),
 				_ => 0
 			};
-			hash = unchecked(hash + (item.GetType(), item.TypeName, item.Location, metadata).GetHashCode());
+			hash = unchecked(hash + (item.GetType(), item.TypeName, metadata).GetHashCode());
+			if (!_includeDiagnostics)
+			{
+				continue;
+			}
+
+			hash = unchecked(hash * 31 + item.Location.GetHashCode());
 			foreach (DiagnosticInfo diagnostic in item.Diagnostics)
 			{
 				hash = unchecked(hash * 31 + DiagnosticKey(diagnostic).GetHashCode());

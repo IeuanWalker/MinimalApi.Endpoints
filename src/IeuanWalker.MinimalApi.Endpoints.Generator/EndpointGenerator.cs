@@ -78,21 +78,22 @@ public partial class EndpointGenerator : IIncrementalGenerator
 
 		// Libraries publish only their own public declarations. Hosts also register their internal types.
 		IncrementalValueProvider<ImmutableArray<TypeInfo>> exports = local.Where(static item => item.Export)
-			.Select(static (item, _) => item.Info!).Collect();
+			.Select(static (item, _) => item.Info!).Collect()
+			.WithComparer(TypeInfoSequenceComparer.ForEmission);
 		// Record the affected request models without exposing internal validator types.
 		IncrementalValueProvider<ImmutableArray<string>> internalValidatorModels = local
 			.Where(static item => !item.Export && item.Info is ValidatorInfo { ManifestModel: not null })
 			.Select(static (item, _) => ((ValidatorInfo)item.Info!).ManifestModel!).Collect();
-		context.RegisterSourceOutput(exports.Combine(internalValidatorModels),
+		context.RegisterSourceOutput(exports.Combine(internalValidatorModels).WithTrackingName("EndpointManifest"),
 			static (spc, input) => WriteManifest(spc, input.Left, input.Right));
 
-		IncrementalValueProvider<ImmutableArray<TypeInfo?>> types = local.Select(static (item, _) => item.Info).Collect()
+		IncrementalValueProvider<ImmutableArray<TypeInfo>> types = local.Select(static (item, _) => item.Info!).Collect()
 			.WithComparer(TypeInfoSequenceComparer.Instance);
 		// A referenced project can change without any local syntax changing. Read its manifest
 		// from the assembly symbols Roslyn supplies with each compilation snapshot.
 		// Reading the same manifests creates fresh objects. Only changes to their values
 		// should invalidate registration when the host compilation changes.
-		IncrementalValueProvider<ImmutableArray<TypeInfo?>> references = context.CompilationProvider
+		IncrementalValueProvider<ImmutableArray<TypeInfo>> references = context.CompilationProvider
 			.Select(static (c, ct) => IsLibrary(c) ? [] : ReadManifests(c, ct))
 			.WithComparer(TypeInfoSequenceComparer.Instance);
 		IncrementalValueProvider<(string Name, bool IsLibrary)> target = context.CompilationProvider.Select(static (c, _) =>
@@ -109,11 +110,27 @@ public partial class EndpointGenerator : IIncrementalGenerator
 			}
 		});
 
-		context.RegisterSourceOutput(types.Combine(references).Combine(target).WithTrackingName("EndpointRegistration"), static (spc, input) =>
+		// Keep locations current for diagnostics even when a body edit leaves registrations unchanged.
+		IncrementalValueProvider<(ImmutableArray<TypeInfo> Registrations, ImmutableArray<Diagnostic> Diagnostics)> analysis =
+			types.Combine(references).Combine(target).Select(static (input, ct) =>
+				Analyze(input.Left.Left, input.Left.Right, input.Right.IsLibrary, ct));
+		context.RegisterSourceOutput(analysis, static (spc, result) =>
 		{
-			((ImmutableArray<TypeInfo?> localTypes, ImmutableArray<TypeInfo?> imported), (string? assemblyName, bool isLibrary)) = input;
-			// Resolve groups and validators after merging, since each may live in a different project.
-			Execute(localTypes, imported, assemblyName, spc, isLibrary);
+			foreach (Diagnostic diagnostic in result.Diagnostics)
+			{
+				spc.ReportDiagnostic(diagnostic);
+			}
+		});
+
+		IncrementalValueProvider<ImmutableArray<TypeInfo>> registrations = analysis
+			.Select(static (result, _) => result.Registrations)
+			.WithComparer(TypeInfoSequenceComparer.ForEmission);
+		context.RegisterSourceOutput(registrations.Combine(target).WithTrackingName("EndpointRegistration"), static (spc, input) =>
+		{
+			if (!input.Right.IsLibrary)
+			{
+				WriteRegistration(spc, input.Left, input.Right.Name);
+			}
 		});
 	}
 
@@ -237,11 +254,13 @@ public partial class EndpointGenerator : IIncrementalGenerator
 			responseType is INamedTypeSymbol namedType && namedType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
 	}
 
-	static void Execute(ImmutableArray<TypeInfo?> localTypes, ImmutableArray<TypeInfo?> imported, string assemblyName, SourceProductionContext context, bool isLibrary)
+	static (ImmutableArray<TypeInfo> Registrations, ImmutableArray<Diagnostic> Diagnostics) Analyze(
+		ImmutableArray<TypeInfo> localTypes, ImmutableArray<TypeInfo> imported, bool isLibrary, CancellationToken ct)
 	{
-		ImmutableArray<TypeInfo?> typeInfos = localTypes.AddRange(imported);
+		ImmutableArray<TypeInfo> typeInfos = localTypes.AddRange(imported);
+		ImmutableArray<Diagnostic>.Builder diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
 		bool hasTypeCollision = false;
-		foreach (DiagnosticInfo diagnosticInfo in typeInfos.Where(x => x is not null).SelectMany(x => x?.Diagnostics))
+		foreach (DiagnosticInfo diagnosticInfo in typeInfos.SelectMany(x => x.Diagnostics))
 		{
 			hasTypeCollision |= diagnosticInfo.Id == conflictingType.Id;
 			DiagnosticDescriptor descriptor = new(
@@ -251,46 +270,68 @@ public partial class EndpointGenerator : IIncrementalGenerator
 				diagnosticInfo.Category,
 				diagnosticInfo.Severity,
 				isEnabledByDefault: true);
-			context.ReportDiagnostic(Diagnostic.Create(descriptor, diagnosticInfo.Location.ToLocation(), diagnosticInfo.MessageArgs));
+			diagnostics.Add(Diagnostic.Create(descriptor, diagnosticInfo.Location.ToLocation(), diagnosticInfo.MessageArgs));
 		}
 
-		// Keep the host entry points available while the build fails. Matching an incomplete
-		// set of types could otherwise generate routes without their groups or validators.
+		// A conflict invalidates every mapping. Emit blank host extensions until it is resolved.
 		if (hasTypeCollision)
 		{
-			context.AddSource("EndpointExtensions.g.cs", SourceText.From(GenerateBlankExtensions(assemblyName), Encoding.UTF8));
-			return;
+			return ([], diagnostics.ToImmutable());
 		}
 
-		List<EndpointInfo> allEndpoints = [.. typeInfos.OfType<EndpointInfo>()];
-		List<EndpointGroupInfo> allEndpointGroups = [.. typeInfos.OfType<EndpointGroupInfo>()];
-		List<ValidatorInfo> allValidators = [.. typeInfos.OfType<ValidatorInfo>()];
-		List<AbstractValidatorInfo> allAbstractValidators = [.. typeInfos.OfType<AbstractValidatorInfo>()];
+		ILookup<string, ValidatorInfo> validatorGroups = typeInfos.OfType<ValidatorInfo>()
+			.ToLookup(v => v.ValidatedTypeName, StringComparer.Ordinal);
+		HashSet<string> missingValidators = new(typeInfos.OfType<InternalValidatorModelInfo>().Select(m => m.TypeName), StringComparer.Ordinal);
+		missingValidators.ExceptWith(validatorGroups.Select(g => g.Key));
 
-		// Only the host has the complete set of groups, including those declared in other projects.
-		// A test runner can reference API groups transitively without hosting any routes.
-		// allEndpoints contains local endpoints and those explicitly included by this host.
-		if (!isLibrary && (allEndpoints.Count > 0 || localTypes.Any(t => t is EndpointGroupInfo)))
+		// A library can reference groups in another project. Only the host has a complete view.
+		HashSet<string> groups = new(typeInfos.OfType<EndpointGroupInfo>().Select(g => g.TypeName), StringComparer.Ordinal);
+		HashSet<string> usedGroups = new(StringComparer.Ordinal);
+		HashSet<string> requestTypes = new(StringComparer.Ordinal);
+		ImmutableArray<TypeInfo>.Builder registrations = ImmutableArray.CreateBuilder<TypeInfo>(isLibrary ? 0 : typeInfos.Length);
+		foreach (TypeInfo type in typeInfos)
 		{
-			HashSet<string> groups = new(allEndpointGroups.Select(g => g.TypeName), StringComparer.Ordinal);
-			foreach (EndpointInfo endpoint in allEndpoints.Where(e => e.Group is not null && !groups.Contains(e.Group)).ToArray())
+			ct.ThrowIfCancellationRequested();
+			if (type is EndpointInfo endpoint)
 			{
-				context.ReportDiagnostic(Diagnostic.Create(missingGroup, endpoint.Location.ToLocation(), endpoint.Group, endpoint.TypeName));
-				allEndpoints.Remove(endpoint);
-			}
-
-			groups.ExceptWith(allEndpoints.Select(e => e.Group).OfType<string>());
-			foreach (EndpointGroupInfo group in allEndpointGroups)
-			{
-				if (groups.Contains(group.TypeName))
+				if (!isLibrary && endpoint.Group is not null)
 				{
-					context.ReportDiagnostic(Diagnostic.Create(unusedGroupDescriptor, group.Location.ToLocation(), group.TypeName));
+					if (!groups.Contains(endpoint.Group))
+					{
+						diagnostics.Add(Diagnostic.Create(missingGroup, endpoint.Location.ToLocation(), endpoint.Group, endpoint.TypeName));
+						continue;
+					}
+					usedGroups.Add(endpoint.Group);
+				}
+
+				if (endpoint.RequestType is { } request)
+				{
+					requestTypes.Add(request);
+					if (!endpoint.DisableValidation && missingValidators.Contains(request))
+					{
+						diagnostics.Add(Diagnostic.Create(missingExportedValidator, endpoint.Location.ToLocation(), endpoint.TypeName, request));
+					}
+					else if (endpoint.DisableValidation && validatorGroups[request].FirstOrDefault() is { } validator)
+					{
+						diagnostics.Add(Diagnostic.Create(hasValidatorButEndpointDisablesValidation,
+							validator.Location.ToLocation(), endpoint.TypeName, request));
+					}
 				}
 			}
+
+			if (!isLibrary && type is EndpointInfo or EndpointGroupInfo or ValidatorInfo)
+			{
+				registrations.Add(type);
+			}
 		}
 
-		// Handle duplicate validators
-		IEnumerable<IGrouping<string, ValidatorInfo>> validatorGroups = allValidators.GroupBy(v => v.ValidatedTypeName);
+		if (!isLibrary && (typeInfos.OfType<EndpointInfo>().Any() || localTypes.OfType<EndpointGroupInfo>().Any()))
+		{
+			foreach (EndpointGroupInfo group in typeInfos.OfType<EndpointGroupInfo>().Where(g => !usedGroups.Contains(g.TypeName)))
+			{
+				diagnostics.Add(Diagnostic.Create(unusedGroupDescriptor, group.Location.ToLocation(), group.TypeName));
+			}
+		}
 
 		foreach (IGrouping<string, ValidatorInfo> group in validatorGroups.Where(x => x.Count() > 1))
 		{
@@ -305,60 +346,30 @@ public partial class EndpointGenerator : IIncrementalGenerator
 				.DefaultIfEmpty(Location.None);
 			foreach (Location location in locations)
 			{
-				context.ReportDiagnostic(Diagnostic.Create(duplicateValidatorsDescriptor, location, group.Key, conflicts));
+				diagnostics.Add(Diagnostic.Create(duplicateValidatorsDescriptor, location, group.Key, conflicts));
 			}
 		}
 
-		// The validator, model and endpoint can each come from a different assembly.
-		// A matching validator anywhere in the host's registrations satisfies the requirement.
-		HashSet<string> missingValidators = new(typeInfos.OfType<InternalValidatorModelInfo>().Select(m => m.TypeName), StringComparer.Ordinal);
-		missingValidators.ExceptWith(allValidators.Select(v => v.ValidatedTypeName));
-		foreach (EndpointInfo endpoint in allEndpoints)
+		foreach (AbstractValidatorInfo validator in typeInfos.OfType<AbstractValidatorInfo>())
 		{
-			if (!endpoint.DisableValidation && endpoint.RequestType is not null && missingValidators.Contains(endpoint.RequestType))
+			if (requestTypes.Contains(validator.ValidatedTypeName))
 			{
-				context.ReportDiagnostic(Diagnostic.Create(missingExportedValidator, endpoint.Location.ToLocation(), endpoint.TypeName, endpoint.RequestType));
+				diagnostics.Add(Diagnostic.Create(usingAbstractValidatorOnRequestType,
+					validator.Location.ToLocation(), validator.TypeName, validator.ValidatedTypeName));
 			}
 		}
 
-		// Check if a validator is on a DontValidateEndpoint
-		foreach (EndpointInfo endpoint in allEndpoints.Where(e => e.DisableValidation && e.RequestType is not null))
-		{
-			ValidatorInfo? validator = allValidators.FirstOrDefault(v => v.ValidatedTypeName.Equals(endpoint.RequestType));
+		return (registrations.Count == registrations.Capacity ? registrations.MoveToImmutable() : registrations.ToImmutable(),
+			diagnostics.ToImmutable());
+	}
 
-			if (validator is not null)
-			{
-				context.ReportDiagnostic(Diagnostic.Create(
-					hasValidatorButEndpointDisablesValidation,
-					validator.Location.ToLocation(),
-					endpoint.TypeName,
-					validator.ValidatedTypeName));
-			}
-		}
-
-		// Check if abstract validators match a request type
-		foreach (AbstractValidatorInfo abstractValidator in allAbstractValidators)
-		{
-			bool matchesRequestType = allEndpoints.Any(e => e.RequestType is not null && e.RequestType.Equals(abstractValidator.ValidatedTypeName));
-			if (matchesRequestType)
-			{
-				context.ReportDiagnostic(Diagnostic.Create(
-					usingAbstractValidatorOnRequestType,
-					abstractValidator.Location.ToLocation(),
-					abstractValidator.TypeName,
-					abstractValidator.ValidatedTypeName));
-			}
-		}
-
-		// Emitting even empty extensions in libraries makes the host's calls ambiguous.
-		if (isLibrary)
-		{
-			return;
-		}
-
+	static void WriteRegistration(SourceProductionContext context, ImmutableArray<TypeInfo> registrations, string assemblyName)
+	{
+		List<EndpointInfo> allEndpoints = [.. registrations.OfType<EndpointInfo>()];
 		string source = allEndpoints.Count == 0
 			? GenerateBlankExtensions(assemblyName)
-			: GenerateEndpointExtensions(allEndpoints, allEndpointGroups, allValidators, assemblyName);
+			: GenerateEndpointExtensions(allEndpoints, [.. registrations.OfType<EndpointGroupInfo>()],
+				[.. registrations.OfType<ValidatorInfo>()], assemblyName);
 
 		context.AddSource("EndpointExtensions.g.cs", SourceText.From(source, Encoding.UTF8));
 	}
