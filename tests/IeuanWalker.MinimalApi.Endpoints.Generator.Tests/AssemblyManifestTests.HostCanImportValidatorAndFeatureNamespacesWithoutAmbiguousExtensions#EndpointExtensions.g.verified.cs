@@ -25,6 +25,7 @@ public static class EndpointExtensions
 		builder.Services.AddSingleton<IValidator<global::Shared.Input>, global::Shared.InputValidator>();
 		builder.Services.AddScoped<global::Feature.Save>();
 
+		global::IeuanWalker.MinimalApi.Endpoints.OpenApiExtensions.AddValidatorMetadata<global::Shared.Input>(builder.Services);
 		return builder;
 	}
 

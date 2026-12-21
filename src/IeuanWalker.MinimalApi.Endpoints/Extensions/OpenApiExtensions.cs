@@ -1,4 +1,5 @@
-﻿using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers;
+﻿using FluentValidation;
+using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers;
 using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.PropertyEnhancer;
 using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.PropertyEnhancer.Validation;
 using Microsoft.AspNetCore.Authentication;
@@ -18,6 +19,16 @@ namespace IeuanWalker.MinimalApi.Endpoints;
 
 public static class OpenApiExtensions
 {
+	/// <summary>
+	/// Makes an existing <see cref="IValidator{T}"/> registration discoverable by the OpenAPI transformer.
+	/// Generated registrations include this metadata automatically. Use this for manually registered
+	/// validators of nested models that do not appear in the API's parameter descriptions.
+	/// </summary>
+	public static IServiceCollection AddValidatorMetadata<T>(this IServiceCollection services)
+	{
+		return services.AddSingleton(new ValidatorRegistration(typeof(T), typeof(IValidator<T>)));
+	}
+
 	/// <summary>
 	/// Adds an empty <c>200 OK</c> response when the endpoint does not already declare a successful response.
 	/// </summary>

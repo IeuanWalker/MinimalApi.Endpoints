@@ -32,6 +32,9 @@ public static class EndpointExtensions
 		builder.Services.AddScoped<global::TestNamespace.UpdateUserEndpoint>();
 		builder.Services.AddScoped<global::TestNamespace.DeleteUserEndpoint>();
 
+		global::IeuanWalker.MinimalApi.Endpoints.OpenApiExtensions.AddValidatorMetadata<global::TestNamespace.CreateUserRequest>(builder.Services);
+		global::IeuanWalker.MinimalApi.Endpoints.OpenApiExtensions.AddValidatorMetadata<global::TestNamespace.SearchUsersRequest>(builder.Services);
+		global::IeuanWalker.MinimalApi.Endpoints.OpenApiExtensions.AddValidatorMetadata<global::TestNamespace.UpdateUserRequest>(builder.Services);
 		return builder;
 	}
 
