@@ -113,19 +113,65 @@ public class AssemblyManifestTests
 		driver = driver.RunGenerators(host, ct);
 		host = host.ReplaceSyntaxTree(unrelated, CSharpSyntaxTree.ParseText("class Unrelated { int Value; }", cancellationToken: ct));
 		driver = driver.RunGenerators(host, ct);
-		RegistrationReason(driver).ShouldBe(IncrementalStepRunReason.Cached);
+		OutputReason(driver, "EndpointRegistration").ShouldBe(IncrementalStepRunReason.Cached);
+		OutputReason(driver, "EndpointManifest").ShouldBe(IncrementalStepRunReason.Cached);
 
 		MetadataReference updated = CompileLibrary("Bookings", feature.Replace("/create", "/reserve", StringComparison.Ordinal), contracts);
 		driver = driver.RunGenerators(host.ReplaceReference(bookings, updated), ct);
-		RegistrationReason(driver).ShouldBe(IncrementalStepRunReason.Modified);
+		OutputReason(driver, "EndpointRegistration").ShouldBe(IncrementalStepRunReason.Modified);
+		OutputReason(driver, "EndpointManifest").ShouldBe(IncrementalStepRunReason.Cached);
 		driver.GetRunResult().GeneratedTrees.Single(tree => tree.FilePath.EndsWith("EndpointExtensions.g.cs", StringComparison.Ordinal))
 			.ToString().ShouldContain(".MapPost(\"/reserve\"");
-
-		static IncrementalStepRunReason RegistrationReason(GeneratorDriver driver) =>
-			driver.GetRunResult().Results.Single().TrackedOutputSteps.Values.SelectMany(steps => steps)
-				.Single(step => step.Inputs.Any(input => input.Source.Name == "EndpointRegistration"))
-				.Outputs.Single().Reason;
 	}
+
+	[Fact]
+	public void HandlerEditMovesDiagnosticsWithoutRegeneratingSourceUntilTheRouteChanges()
+	{
+		CancellationToken ct = TestContext.Current.CancellationToken;
+		string source = imports + """
+			return;
+			public class Local : IEndpoint
+			{
+				public static void Configure(RouteHandlerBuilder builder) => builder.Get("/local");
+				public Task Handle(CancellationToken ct) => Task.CompletedTask;
+			}
+			public class Unused : IEndpointGroup
+			{
+				public static RouteGroupBuilder Configure(WebApplication app) => app.MapGroup("/unused");
+			}
+			""";
+		SyntaxTree original = CSharpSyntaxTree.ParseText(source, path: "Local.cs", cancellationToken: ct);
+		CSharpCompilation host = CSharpCompilation.Create("Host", [original], platformReferences,
+			new CSharpCompilationOptions(OutputKind.ConsoleApplication));
+		GeneratorDriver driver = CSharpGeneratorDriver.Create([new EndpointGenerator().AsSourceGenerator()],
+			driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
+		driver = driver.RunGenerators(host, ct);
+		int originalStart = driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI006").Location.SourceSpan.Start;
+
+		string edited = source.Replace("Task.CompletedTask", "Task.Delay(1000, ct)", StringComparison.Ordinal);
+		SyntaxTree bodyEdit = CSharpSyntaxTree.ParseText(edited, path: "Local.cs", cancellationToken: ct);
+		host = host.ReplaceSyntaxTree(original, bodyEdit);
+		driver = driver.RunGenerators(host, ct);
+		OutputReason(driver, "EndpointRegistration").ShouldBe(IncrementalStepRunReason.Cached);
+		OutputReason(driver, "EndpointManifest").ShouldBe(IncrementalStepRunReason.Cached);
+		driver.GetRunResult().Diagnostics.Single(d => d.Id == "MINAPI006").Location.SourceSpan.Start
+			.ShouldBe(originalStart + edited.Length - source.Length);
+
+		SyntaxTree routeEdit = CSharpSyntaxTree.ParseText(edited.Replace("/local", "/changed", StringComparison.Ordinal),
+			path: "Local.cs", cancellationToken: ct);
+		driver = driver.RunGenerators(host.ReplaceSyntaxTree(bodyEdit, routeEdit), ct);
+		OutputReason(driver, "EndpointRegistration").ShouldBe(IncrementalStepRunReason.Modified);
+		OutputReason(driver, "EndpointManifest").ShouldBe(IncrementalStepRunReason.Modified);
+		driver.GetRunResult().GeneratedTrees.Single(tree => tree.FilePath.EndsWith("EndpointExtensions.g.cs", StringComparison.Ordinal))
+			.ToString().ShouldContain(".MapGet(\"/changed\"");
+		driver.GetRunResult().GeneratedTrees.Single(tree => tree.FilePath.EndsWith("EndpointManifest.g.cs", StringComparison.Ordinal))
+			.ToString().ShouldContain("Pattern = \"/changed\"");
+	}
+
+	static IncrementalStepRunReason OutputReason(GeneratorDriver driver, string name) =>
+		driver.GetRunResult().Results.Single().TrackedOutputSteps.Values.SelectMany(steps => steps)
+			.Single(step => step.Inputs.Any(input => input.Source.Name == name))
+			.Outputs.Single().Reason;
 
 	[Fact]
 	public async Task HostRefreshesWhenOnlyTheReferencedRouteChanges()
