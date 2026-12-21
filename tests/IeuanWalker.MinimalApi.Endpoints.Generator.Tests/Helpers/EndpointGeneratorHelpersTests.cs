@@ -418,8 +418,8 @@ public class EndpointGeneratorHelpersTests
 			typeName: "CreateUserEndpoint",
 			requestType: "CreateUserRequest");
 
-		List<ValidatorInfo> validators = [
-			CreateValidatorInfo("CreateUserRequestValidator", "CreateUserRequest")
+		HashSet<string> validators = [
+			"CreateUserRequest"
 		];
 
 		const string expected = """
@@ -459,8 +459,8 @@ public class EndpointGeneratorHelpersTests
 			typeName: "CreateUserEndpoint",
 			requestType: "CreateUserRequest");
 
-		List<ValidatorInfo> validators = [
-			CreateValidatorInfo("OtherRequestValidator", "OtherRequest")
+		HashSet<string> validators = [
+			"OtherRequest"
 		];
 
 		const string expected = """
@@ -497,8 +497,8 @@ public class EndpointGeneratorHelpersTests
 			requestType: "CreateUserRequest",
 			responseType: "CreatedUserResponse");
 
-		List<ValidatorInfo> validators = [
-			CreateValidatorInfo("CreateUserRequestValidator", "CreateUserRequest")
+		HashSet<string> validators = [
+			"CreateUserRequest"
 		];
 
 		// Act
@@ -521,8 +521,8 @@ public class EndpointGeneratorHelpersTests
 			typeName: "GetUsersEndpoint",
 			requestType: null);
 
-		List<ValidatorInfo> validators = [
-			CreateValidatorInfo("SomeValidator", "SomeRequest")
+		HashSet<string> validators = [
+			"SomeRequest"
 		];
 
 		const string expected = """
@@ -738,10 +738,10 @@ public class EndpointGeneratorHelpersTests
 			typeName: "CreateUserEndpoint",
 			requestType: "CreateUserRequest");
 
-		List<ValidatorInfo> validators = [
-			CreateValidatorInfo("CreateUserRequestValidator", "CreateUserRequest"),
-			CreateValidatorInfo("UpdateUserRequestValidator", "UpdateUserRequest"),
-			CreateValidatorInfo("DeleteUserRequestValidator", "DeleteUserRequest")
+		HashSet<string> validators = [
+			"CreateUserRequest",
+			"UpdateUserRequest",
+			"DeleteUserRequest"
 		];
 
 		const string expected = """
@@ -812,16 +812,6 @@ public class EndpointGeneratorHelpersTests
 			pattern,
 			withName,
 			withTags,
-			CachableLocation.FromLocation(Location.None),
-			[]);
-	}
-
-	static ValidatorInfo CreateValidatorInfo(string typeName, string validatedTypeName)
-	{
-		return new ValidatorInfo(
-			typeName,
-			validatedTypeName,
-			"TestAssembly",
 			CachableLocation.FromLocation(Location.None),
 			[]);
 	}
