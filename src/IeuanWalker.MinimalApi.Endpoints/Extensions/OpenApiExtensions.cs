@@ -1,5 +1,6 @@
 ﻿using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers;
 using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.PropertyEnhancer;
+using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.PropertyEnhancer.Core;
 using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.PropertyEnhancer.Validation;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
@@ -113,6 +114,8 @@ public static class OpenApiExtensions
 		/// <returns></returns>
 		public OpenApiOptions EnhancePropertiesAndValidation(bool autoDocumentFluentValidation = true, bool autoDocumentDataAnnotationValidation = true, bool appendRulesToPropertyDescription = true)
 		{
+			source.AddOperationTransformer(EndpointRequestTypeMapper.CaptureRequestType);
+
 			// Add type transformer first to ensure all property types are correctly documented
 			source.AddDocumentTransformer<TypeDocumentTransformer>();
 

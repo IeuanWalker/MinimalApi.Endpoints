@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Primitives;
+using Microsoft.OpenApi;
 
 namespace IeuanWalker.MinimalApi.Endpoints.Tests.OpenApiDocumentTransformers.PropertyEnhancer.Core;
 
@@ -51,7 +52,7 @@ public class EndpointRequestTypeMapperTests
 		};
 
 		// Act
-		Dictionary<string, Type> result = EndpointRequestTypeMapper.BuildEndpointToRequestTypeMapping(context);
+		Dictionary<string, Dictionary<string, Type>> result = EndpointRequestTypeMapper.BuildEndpointToRequestTypeMapping(context);
 
 		// Assert
 		result.ShouldBeEmpty();
@@ -85,7 +86,7 @@ public class EndpointRequestTypeMapperTests
 		};
 
 		// Act
-		Dictionary<string, Type> result = EndpointRequestTypeMapper.BuildEndpointToRequestTypeMapping(context);
+		Dictionary<string, Dictionary<string, Type>> result = EndpointRequestTypeMapper.BuildEndpointToRequestTypeMapping(context);
 
 		// Assert
 		result.ShouldBeEmpty();
@@ -117,7 +118,7 @@ public class EndpointRequestTypeMapperTests
 		};
 
 		// Act
-		Dictionary<string, Type> result = EndpointRequestTypeMapper.BuildEndpointToRequestTypeMapping(context);
+		Dictionary<string, Dictionary<string, Type>> result = EndpointRequestTypeMapper.BuildEndpointToRequestTypeMapping(context);
 
 		// Assert
 		result.ShouldBeEmpty();
@@ -136,7 +137,7 @@ public class EndpointRequestTypeMapperTests
 		};
 
 		// Act
-		Dictionary<string, Type> result = EndpointRequestTypeMapper.BuildEndpointToRequestTypeMapping(context);
+		Dictionary<string, Dictionary<string, Type>> result = EndpointRequestTypeMapper.BuildEndpointToRequestTypeMapping(context);
 
 		// Assert
 		result.ShouldBeEmpty();
@@ -204,7 +205,7 @@ public class EndpointRequestTypeMapperTests
 	}
 
 	[Fact]
-	public void ResolveRequestTypeForPath_MultipleMatches_ReturnsFirstMatch()
+	public void ResolveRequestTypeForPath_MultipleMatches_PrefersExactMatch()
 	{
 		// Arrange
 		Dictionary<string, Type> map = new(StringComparer.OrdinalIgnoreCase)
@@ -217,11 +218,47 @@ public class EndpointRequestTypeMapperTests
 		Type? result = EndpointRequestTypeMapper.ResolveRequestTypeForPath("/api/v1/items/{id}", map);
 
 		// Assert
-		result.ShouldNotBeNull();
-		// The first match in iteration order wins
+		result.ShouldBe(typeof(AnotherRequest));
 	}
 
 	#endregion
+
+	[Fact]
+	public void GetParameterGroups_ResolvesByMethodAndSkipsAmbiguousVersionsWithoutOperationMetadata()
+	{
+		RoutePattern pattern = RoutePatternFactory.Parse("/items");
+		using ServiceProvider services = new ServiceCollection()
+			.AddSingleton<EndpointDataSource>(new SimpleEndpointDataSource([
+				Route("GET", (TestRequest request) => request.Name),
+				Route("GET", (AnotherRequest request) => request.Id),
+				Route("PUT", ([Microsoft.AspNetCore.Mvc.FromServices] IServiceProvider services, AnotherRequest request) => request.Id)
+			]))
+			.BuildServiceProvider();
+		OpenApiDocumentTransformerContext context = new()
+		{
+			DocumentName = "v1",
+			ApplicationServices = services,
+			DescriptionGroups = []
+		};
+		OpenApiOperation get = new() { Parameters = [new OpenApiParameter { Name = "Name" }] };
+		OpenApiOperation put = new() { Parameters = [new OpenApiParameter { Name = "Id" }] };
+		OpenApiDocument document = new()
+		{
+			Paths = new OpenApiPaths
+			{
+				["/items"] = new OpenApiPathItem { Operations = new Dictionary<HttpMethod, OpenApiOperation> { [HttpMethod.Get] = get, [HttpMethod.Put] = put } }
+			}
+		};
+
+		var groups = EndpointRequestTypeMapper.GetParameterGroups(document, context).ToList();
+
+		groups.Single(g => g.Parameters == get.Parameters).RequestType.ShouldBeNull();
+		groups.Single(g => g.Parameters == put.Parameters).RequestType.ShouldBe(typeof(AnotherRequest));
+
+		RouteEndpoint Route(string method, Delegate handler) => new(
+			_ => Task.CompletedTask, pattern, order: 0,
+			new EndpointMetadataCollection(handler.Method, new HttpMethodMetadata([method])), method);
+	}
 
 	#region Test Types
 
