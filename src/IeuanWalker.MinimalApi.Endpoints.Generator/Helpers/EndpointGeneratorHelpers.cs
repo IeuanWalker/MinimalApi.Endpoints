@@ -4,7 +4,7 @@ namespace IeuanWalker.MinimalApi.Endpoints.Generator.Helpers;
 
 static class EndpointGeneratorHelpers
 {
-	internal static void ToEndpoint(this IndentedTextBuilder builder, EndpointInfo endpoint, int routeNumber, List<ValidatorInfo> validators, (EndpointGroupInfo groupInfo, string groupName)? group)
+	internal static void ToEndpoint(this IndentedTextBuilder builder, EndpointInfo endpoint, int routeNumber, ICollection<string> validatedModels, (EndpointGroupInfo groupInfo, string groupName)? group)
 	{
 		string routePattern = CombineRoutePatterns(group?.groupInfo.Pattern, endpoint.RoutePattern);
 		string prefix = WithNameHelpers.GenerateNamePrefix(endpoint.HttpVerb, routePattern).ToLowerFirstLetter();
@@ -39,18 +39,13 @@ static class EndpointGeneratorHelpers
 		}
 
 		bool addDefaultSuccessResponse = false;
-		if (endpoint.RequestType is not null && !endpoint.DisableValidation)
+		if (endpoint.RequestType is not null && !endpoint.DisableValidation && validatedModels.Contains(endpoint.RequestType))
 		{
-			ValidatorInfo? requestValidator = validators.FirstOrDefault(x => x.ValidatedTypeName.Equals(endpoint.RequestType));
-
-			if (requestValidator is not null)
-			{
-				builder.AppendLine();
-				builder.AppendLine(".DisableValidation()");
-				builder.AppendLine($".AddEndpointFilter<FluentValidationFilter<global::{endpoint.RequestType}>>()");
-				builder.Append(".ProducesValidationProblem()");
-				addDefaultSuccessResponse = endpoint.ResponseType is null;
-			}
+			builder.AppendLine();
+			builder.AppendLine(".DisableValidation()");
+			builder.AppendLine($".AddEndpointFilter<FluentValidationFilter<global::{endpoint.RequestType}>>()");
+			builder.Append(".ProducesValidationProblem()");
+			addDefaultSuccessResponse = endpoint.ResponseType is null;
 		}
 
 		builder.AppendLine(";");

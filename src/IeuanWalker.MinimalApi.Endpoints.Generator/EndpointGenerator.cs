@@ -366,6 +366,12 @@ public partial class EndpointGenerator : IIncrementalGenerator
 	static string GenerateEndpointExtensions(List<EndpointInfo> endpointClasses, List<EndpointGroupInfo> endpointGroups, List<ValidatorInfo> validators, string assemblyName)
 	{
 		using IndentedTextBuilder builder = new();
+		// Invalid duplicates already have diagnostics. Keep the first match while emitting
+		// source so those errors don't turn into a generator exception.
+		Dictionary<string, ValidatorInfo> validatorsByModel = validators
+			.GroupBy(v => v.ValidatedTypeName, StringComparer.Ordinal)
+			.ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+		ILookup<string, EndpointGroupInfo> groupsByType = endpointGroups.ToLookup(g => g.TypeName, StringComparer.Ordinal);
 
 		// Generated identifiers use a running endpoint index. Keep both group and endpoint
 		// order stable across builds, even when Roslyn supplies files or references in a different order.
@@ -410,24 +416,17 @@ public partial class EndpointGenerator : IIncrementalGenerator
 			builder.AppendLine("public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)");
 			using (builder.AppendBlock())
 			{
-				// Remove each validator after its first registration. Keep the original list intact
-				// so every endpoint sharing the request model still gets its validation filter.
-				List<ValidatorInfo> validatorsCopy = [.. validators];
+				HashSet<ValidatorInfo> registered = [];
 
 				foreach (IGrouping<string?, EndpointInfo> group in groupedEndpoints)
 				{
 					foreach (EndpointInfo endpoint in group)
 					{
-						if (endpoint.RequestType is not null && !endpoint.DisableValidation)
+						if (!endpoint.DisableValidation && endpoint.RequestType is not null &&
+							validatorsByModel.TryGetValue(endpoint.RequestType, out ValidatorInfo? requestValidator) &&
+							registered.Add(requestValidator))
 						{
-							ValidatorInfo? requestValidator = validatorsCopy.FirstOrDefault(x => x.ValidatedTypeName.Equals(endpoint.RequestType));
-
-							if (requestValidator is not null)
-							{
-								builder.AppendLine($"builder.Services.AddSingleton<IValidator<global::{endpoint.RequestType}>, global::{requestValidator.TypeName}>();");
-
-								validatorsCopy.Remove(requestValidator);
-							}
+							builder.AppendLine($"builder.Services.AddSingleton<IValidator<global::{endpoint.RequestType}>, global::{requestValidator.TypeName}>();");
 						}
 
 						builder.AppendLine($"builder.Services.AddScoped<global::{endpoint.TypeName}>();");
@@ -436,10 +435,10 @@ public partial class EndpointGenerator : IIncrementalGenerator
 
 				builder.AppendEmptyLine();
 
-				if (validatorsCopy.Any())
+				if (registered.Count != validators.Count)
 				{
 					builder.AppendLine("// Validators not directly related to an endpoints request model");
-					foreach (ValidatorInfo validator in validatorsCopy)
+					foreach (ValidatorInfo validator in validators.Where(v => !registered.Contains(v)))
 					{
 						builder.AppendLine($"builder.Services.AddSingleton<IValidator<global::{validator.ValidatedTypeName}>, global::{validator.TypeName}>();");
 					}
@@ -462,7 +461,7 @@ public partial class EndpointGenerator : IIncrementalGenerator
 				{
 					if (endpointGroup.Key is not null)
 					{
-						EndpointGroupInfo group = endpointGroups.First(x => x.TypeName == endpointGroup.Key);
+						EndpointGroupInfo group = groupsByType[endpointGroup.Key].First();
 
 						int lastDotIndex = group.TypeName.LastIndexOf('.');
 						string lastSegment = lastDotIndex >= 0 ? group.TypeName.Substring(lastDotIndex + 1) : group.TypeName;
@@ -477,7 +476,7 @@ public partial class EndpointGenerator : IIncrementalGenerator
 
 						foreach (EndpointInfo endpoint in endpointGroup)
 						{
-							builder.ToEndpoint(endpoint, endpointIndex, validators, (group, groupName));
+							builder.ToEndpoint(endpoint, endpointIndex, validatorsByModel.Keys, (group, groupName));
 							builder.AppendEmptyLine();
 
 							endpointIndex++;
@@ -497,7 +496,7 @@ public partial class EndpointGenerator : IIncrementalGenerator
 						// Endpoints without a group
 						foreach (EndpointInfo endpoint in endpointGroup)
 						{
-							builder.ToEndpoint(endpoint, endpointIndex, validators, null);
+							builder.ToEndpoint(endpoint, endpointIndex, validatorsByModel.Keys, null);
 							builder.AppendEmptyLine();
 
 							endpointIndex++;
