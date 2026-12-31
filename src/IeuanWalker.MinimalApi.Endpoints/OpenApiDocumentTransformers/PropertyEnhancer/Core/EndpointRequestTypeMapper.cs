@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.OpenApi;
@@ -10,6 +11,7 @@ namespace IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.PropertyE
 static class EndpointRequestTypeMapper
 {
 	const string requestTypeKey = "IeuanWalker.MinimalApi.Endpoints.RequestType";
+	const string parameterTypesKey = "IeuanWalker.MinimalApi.Endpoints.ParameterRequestTypes";
 
 	// API Explorer has already selected the correct handler for this verb and API version.
 	// Metadata is shared with the document transformers and isn't serialized into the contract.
@@ -21,6 +23,32 @@ static class EndpointRequestTypeMapper
 			operation.Metadata ??= new Dictionary<string, object>();
 			// A handler without a request must not inherit the model from another version.
 			operation.Metadata[requestTypeKey] = GetRequestType(handler);
+
+			// API Explorer identifies the containing model for each flattened parameter.
+			// A handler can have scalar parameters, services, or multiple request models.
+			Dictionary<string, Type?> parameterTypes = new(StringComparer.OrdinalIgnoreCase);
+			foreach (IOpenApiParameter parameter in operation.Parameters)
+			{
+				if (string.IsNullOrEmpty(parameter.Name))
+				{
+					continue;
+				}
+
+				ApiParameterDescription[] descriptions = [.. context.Description.ParameterDescriptions
+					.Where(description => string.Equals(description.Name, parameter.Name, StringComparison.OrdinalIgnoreCase) &&
+						MatchesLocation(description, parameter))];
+				if (descriptions.Length == 1 && descriptions[0].ModelMetadata?.ContainerType is { } model)
+				{
+					parameterTypes[ParameterKey(parameter)] = model;
+				}
+				else if (descriptions.Length > 0)
+				{
+					// A direct parameter has no containing model. Avoid assigning another
+					// parameter's model when descriptions are direct or ambiguous.
+					parameterTypes[ParameterKey(parameter)] = null;
+				}
+			}
+			operation.Metadata[parameterTypesKey] = parameterTypes;
 		}
 
 		return Task.CompletedTask;
@@ -62,10 +90,35 @@ static class EndpointRequestTypeMapper
 						?? ResolveRequestTypeForPath(path, fallback.GetValueOrDefault(string.Empty));
 				}
 
-				yield return (parameters, requestType == typeof(void) ? null : requestType);
+				requestType = requestType == typeof(void) ? null : requestType;
+				if (operation.Metadata?.TryGetValue(parameterTypesKey, out object? value) == true &&
+					value is Dictionary<string, Type?> parameterTypes && parameterTypes.Count > 0)
+				{
+					foreach (IOpenApiParameter parameter in parameters)
+					{
+						Type? parameterType = parameterTypes.TryGetValue(ParameterKey(parameter), out Type? owner)
+							? owner : requestType;
+						yield return ([parameter], parameterType);
+					}
+				}
+				else
+				{
+					yield return (parameters, requestType);
+				}
 			}
 		}
 	}
+
+	static string ParameterKey(IOpenApiParameter parameter) => $"{parameter.In}:{parameter.Name}";
+
+	static bool MatchesLocation(ApiParameterDescription description, IOpenApiParameter parameter) =>
+		description.Source?.Id switch
+		{
+			"Query" => parameter.In == ParameterLocation.Query,
+			"Path" => parameter.In == ParameterLocation.Path,
+			"Header" => parameter.In == ParameterLocation.Header,
+			_ => false
+		};
 
 	static Type GetRequestType(MethodInfo handler)
 	{

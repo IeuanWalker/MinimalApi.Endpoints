@@ -1,7 +1,9 @@
-﻿using System.Text.Json;
+﻿using System.Net;
+using System.Text.Json;
 using IeuanWalker.MinimalApi.Endpoints;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -9,6 +11,54 @@ namespace ExampleApi.IntegrationTests.Infrastructure;
 
 public class OpenApiOperationTests
 {
+	[Fact]
+	public async Task StandardEndpoints_DocumentRequestRulesWhenOtherParametersComeFirst()
+	{
+		CancellationToken ct = TestContext.Current.CancellationToken;
+		WebApplicationBuilder builder = WebApplication.CreateBuilder();
+		builder.WebHost.UseTestServer();
+		builder.Services.AddSingleton<ProbeService>();
+		builder.Services.AddOpenApi(options => options.EnhancePropertiesAndValidation(false, false));
+		await using WebApplication app = builder.Build();
+		app.MapOpenApi();
+		app.MapGet("/guid", ([FromQuery] Guid tenantId, [AsParameters] SearchV1 request) => request.Name)
+			.WithValidationRules<SearchV1>(rules => rules.Property(x => x.Name).MinLength(4));
+		app.MapGet("/service", (ProbeService service, [AsParameters] SearchV2 request) => request.Name)
+			.WithValidationRules<SearchV2>(rules => rules.Property(x => x.Name).MinLength(6));
+		app.MapGet("/address", ([FromQuery] IPAddress address, [AsParameters] SearchV1 request) => request.Name)
+			.WithValidationRules<SearchV1>(rules => rules.Property(x => x.Name).MinLength(4));
+		app.MapGet("/multiple", ([AsParameters] SearchV1 request, [AsParameters] SecondSearch other) => request.Name)
+			.WithValidationRules<SearchV1>(rules => rules.Property(x => x.Name).MinLength(4))
+			.WithValidationRules<SecondSearch>(rules => rules.Property(x => x.Code).MinLength(7));
+		await app.StartAsync(ct);
+		using HttpClient client = app.GetTestClient();
+		using JsonDocument document = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json", ct));
+
+		MinLength("/guid", "Name").ShouldBe(4);
+		MinLength("/service", "Name").ShouldBe(6);
+		MinLength("/address", "Name").ShouldBe(4);
+		JsonElement addressSchema = Parameter("/address", "address").GetProperty("schema");
+		if (addressSchema.TryGetProperty("type", out JsonElement type))
+		{
+			type.GetString().ShouldNotBe("integer");
+		}
+		else
+		{
+			addressSchema.TryGetProperty("$ref", out _).ShouldBeTrue();
+		}
+		MinLength("/multiple", "Name").ShouldBe(4);
+		MinLength("/multiple", "Code").ShouldBe(7);
+
+		int MinLength(string path, string parameterName)
+		{
+			return Parameter(path, parameterName).GetProperty("schema").GetProperty("minLength").GetInt32();
+		}
+
+		JsonElement Parameter(string path, string parameterName) => document.RootElement.GetProperty("paths")
+			.GetProperty(path).GetProperty("get").GetProperty("parameters").EnumerateArray().Single(p =>
+				p.GetProperty("name").GetString()!.Equals(parameterName, StringComparison.OrdinalIgnoreCase));
+	}
+
 	[Fact]
 	public async Task SharedPath_UsesTheParametersAndRulesOfEachVersionAndMethod()
 	{
@@ -50,4 +100,6 @@ public class OpenApiOperationTests
 	public record SearchV1(string Name);
 	public record SearchV2(string Name);
 	public record DeleteV2(string Name);
+	public record SecondSearch(string Code);
+	public sealed class ProbeService;
 }
