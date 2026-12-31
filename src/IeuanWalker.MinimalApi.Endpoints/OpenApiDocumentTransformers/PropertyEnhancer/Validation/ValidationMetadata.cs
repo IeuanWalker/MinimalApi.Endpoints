@@ -19,3 +19,5 @@ sealed class ValidationMetadata<TRequest> : IValidationMetadata
 		Configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
 	}
 }
+
+sealed record ValidatorRegistration(Type ModelType, Type ServiceType);

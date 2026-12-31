@@ -28,6 +28,7 @@ public static class EndpointExtensions
 		// Validators not directly related to an endpoints request model
 		builder.Services.AddSingleton<IValidator<global::TestNamespace.CreateRequest>, global::TestNamespace.CreateRequestValidatorB>();
 
+		global::IeuanWalker.MinimalApi.Endpoints.OpenApiExtensions.AddValidatorMetadata<global::TestNamespace.CreateRequest>(builder.Services);
 		return builder;
 	}
 

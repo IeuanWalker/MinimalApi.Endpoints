@@ -3,10 +3,10 @@
 
 [![Read the docs](https://img.shields.io/badge/wiki-read%20the%20docs-blue?style=for-the-badge)](https://github.com/IeuanWalker/MinimalApi.Endpoints/wiki)
 
-**MinimalApi.Endpoints** is a source generator that lets you write clean, class-based endpoints for .NET Minimal APIs - no runtime reflection, no boilerplate. Inspired by [FastEndpoints](https://github.com/FastEndpoints/FastEndpoints), but fully **source-generated** and gives you complete control.
+**MinimalApi.Endpoints** is a source generator that lets you write clean, class-based endpoints for .NET Minimal APIs with compile-time endpoint discovery and registration. Inspired by [FastEndpoints](https://github.com/FastEndpoints/FastEndpoints), but fully **source-generated** and gives you complete control.
 
 ## Why Use This?
-- **🚀 Zero Runtime Overhead** - Everything is source-generated; no reflection, no hidden costs
+- **🚀 Generated registration** - The generator finds endpoints at compile time without scanning assemblies at startup
 - **🏗️ Clean Architecture** - Organise endpoints into testable, maintainable classes, which nudges you towards [REPR Design Pattern (Request-Endpoint-Response)](https://deviq.com/design-patterns/repr-design-pattern) and [Vertical Slice Architecture](https://www.milanjovanovic.tech/blog/vertical-slice-architecture)
 - **🔧 Full Control**: Complete access to `RouteHandlerBuilder` and `RouteGroupBuilder` - it's just Minimal APIs underneath
 - **📁 Better Organization** - [Group](https://github.com/IeuanWalker/MinimalApi.Endpoints/wiki/Grouping) endpoints clearly; perfect for large projects
@@ -27,7 +27,20 @@ var app = builder.Build();
 app.MapEndpoints();     // Maps all routes
 ```
 
-That's it! Your endpoints are now mapped with zero runtime reflection.
+The generated methods call ASP.NET Core's dependency injection and route mapping APIs directly.
+
+## FluentValidation in OpenAPI
+
+When you enable `EnhancePropertiesAndValidation()`, generated registrations include the model types needed to discover FluentValidation rules. The OpenAPI transformer also checks the current document's request parameters for manually registered validators.
+
+If you register a validator manually for a model that does not appear in the API parameter descriptions, such as a nested address, add its metadata alongside its registration.
+
+```csharp
+builder.Services.AddSingleton<IValidator<Address>, AddressValidator>();
+builder.Services.AddValidatorMetadata<Address>();
+```
+
+`AddValidatorMetadata<T>()` only enables discovery for documentation. It does not register a validator or enable request validation. Optional OpenAPI features still use reflection for schema and validation details.
 
 ## Full access to configure your endpoints
 You have complete access to the `RouteHandlerBuilder`, so you can configure endpoints exactly like standard Minimal APIs:

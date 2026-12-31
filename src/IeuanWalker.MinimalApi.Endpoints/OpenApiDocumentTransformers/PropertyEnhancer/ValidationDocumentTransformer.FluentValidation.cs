@@ -2,9 +2,10 @@ using System.Reflection;
 using FluentValidation;
 using FluentValidation.Internal;
 using FluentValidation.Validators;
-using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.PropertyEnhancer.Core;
 using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.PropertyEnhancer.Validation;
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -14,90 +15,49 @@ partial class ValidationDocumentTransformer
 {
 	static void DiscoverFluentValidationRules(OpenApiDocumentTransformerContext context, Dictionary<Type, (List<ValidationRule> rules, bool appendRulesToPropertyDescription)> allValidationRules)
 	{
-		List<IValidator> validators = [];
-		HashSet<Type> discoveredValidatorTypes = [];
+		ILogger logger = context.ApplicationServices.GetService<ILogger<ValidationDocumentTransformer>>() ?? NullLogger<ValidationDocumentTransformer>.Instance;
 
-		ILogger logger = context.ApplicationServices.GetService(typeof(ILogger<ValidationDocumentTransformer>)) as ILogger ?? NullLogger.Instance;
-
-		foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+		foreach (ValidatorRegistration registration in GetValidatorRegistrations(context))
 		{
-			if (!SchemaTypeResolver.ShouldInspectAssembly(assembly))
-			{
-				continue;
-			}
-
-			foreach (Type type in SchemaTypeResolver.GetLoadableTypes(() => assembly.GetTypes()))
-			{
-				if (!discoveredValidatorTypes.Add(type))
-				{
-					continue;
-				}
-
-				if (!TryGetValidatorInterface(type, out Type? validatorInterface) ||
-					validatorInterface?.AssemblyQualifiedName is null)
-				{
-					continue;
-				}
-
-				object? validatorInstance = context.ApplicationServices.GetService(validatorInterface);
-				if (validatorInstance is IValidator validator)
-				{
-					validators.Add(validator);
-				}
-			}
-		}
-
-		foreach (IValidator validator in validators)
-		{
-			Type? validatedType = validator
-				.GetType()
-				.GetInterfaces()
-				.FirstOrDefault(IsValidatorInterface)
-				?.GetGenericArguments()
-				.FirstOrDefault();
-
-			if (validatedType is null)
+			// Resolve through the current provider so a host override is documented exactly as it runs.
+			if (context.ApplicationServices.GetService(registration.ServiceType) is not IValidator validator)
 			{
 				continue;
 			}
 
 			List<ValidationRule> rules = ExtractFluentValidationRules(validator, logger);
-
-			if (rules.Count <= 0)
+			if (rules.Count > 0)
 			{
-				continue;
+				allValidationRules[registration.ModelType] = (rules, true);
 			}
-
-			if (!allValidationRules.TryGetValue(validatedType, out (List<ValidationRule> rules, bool appendRulesToPropertyDescription) value))
-			{
-				value.rules = [];
-				value.appendRulesToPropertyDescription = true;
-				allValidationRules[validatedType] = value;
-			}
-
-			value.rules.AddRange(rules);
-			allValidationRules[validatedType] = value;
 		}
 	}
 
-	static bool TryGetValidatorInterface(Type type, out Type? validatorInterface)
+	static IEnumerable<ValidatorRegistration> GetValidatorRegistrations(OpenApiDocumentTransformerContext context)
 	{
-		validatorInterface = null;
-
-		if (type.IsAbstract || type.IsInterface)
+		HashSet<Type> seen = [];
+		foreach (ValidatorRegistration registration in context.ApplicationServices.GetServices<ValidatorRegistration>())
 		{
-			return false;
+			if (seen.Add(registration.ModelType))
+			{
+				yield return registration;
+			}
 		}
 
-		validatorInterface = type
-			.GetInterfaces()
-			.FirstOrDefault(IsValidatorInterface);
-
-		return validatorInterface is not null;
+		// Manually registered validators may have no generated metadata. Probe only the current
+		// document's request types instead of searching every type in every loaded assembly.
+		foreach (ApiDescription description in context.DescriptionGroups.SelectMany(group => group.Items))
+		{
+			foreach (ApiParameterDescription parameter in description.ParameterDescriptions)
+			{
+				Type? modelType = parameter.ModelMetadata?.ContainerType ?? parameter.Type;
+				if (modelType is not null && seen.Add(modelType))
+				{
+					yield return new ValidatorRegistration(modelType, typeof(IValidator<>).MakeGenericType(modelType));
+				}
+			}
+		}
 	}
-
-	static bool IsValidatorInterface(Type @interface) =>
-		@interface.IsGenericType && @interface.GetGenericTypeDefinition() == typeof(IValidator<>);
 
 	static List<ValidationRule> ExtractFluentValidationRules(IValidator validator, ILogger logger)
 	{

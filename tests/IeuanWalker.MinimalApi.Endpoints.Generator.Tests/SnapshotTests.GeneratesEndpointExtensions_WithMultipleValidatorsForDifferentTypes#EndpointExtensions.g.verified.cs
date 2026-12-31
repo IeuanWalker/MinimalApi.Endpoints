@@ -30,6 +30,9 @@ public static class EndpointExtensions
 		// Validators not directly related to an endpoints request model
 		builder.Services.AddSingleton<IValidator<global::TestNamespace.Address>, global::TestNamespace.AddressValidator>();
 
+		global::IeuanWalker.MinimalApi.Endpoints.OpenApiExtensions.AddValidatorMetadata<global::TestNamespace.Address>(builder.Services);
+		global::IeuanWalker.MinimalApi.Endpoints.OpenApiExtensions.AddValidatorMetadata<global::TestNamespace.CreateUserRequest>(builder.Services);
+		global::IeuanWalker.MinimalApi.Endpoints.OpenApiExtensions.AddValidatorMetadata<global::TestNamespace.UpdateUserRequest>(builder.Services);
 		return builder;
 	}
 
