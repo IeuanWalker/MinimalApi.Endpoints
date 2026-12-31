@@ -27,6 +27,10 @@ public class OpenApiOperationTests
 			.WithValidationRules<SearchV2>(rules => rules.Property(x => x.Name).MinLength(6));
 		app.MapGet("/address", ([FromQuery] IPAddress address, [AsParameters] SearchV1 request) => request.Name)
 			.WithValidationRules<SearchV1>(rules => rules.Property(x => x.Name).MinLength(4));
+		app.MapGet("/header", ([AsParameters] HeaderSearch request) => request.Token)
+			.WithValidationRules<HeaderSearch>(rules => rules.Property(x => x.Token).MinLength(8));
+		app.MapGet("/route/{id}", ([AsParameters] RouteSearch request) => request.Id)
+			.WithValidationRules<RouteSearch>(rules => rules.Property(x => x.Id).MinLength(9));
 		app.MapGet("/multiple", ([AsParameters] SearchV1 request, [AsParameters] SecondSearch other) => request.Name)
 			.WithValidationRules<SearchV1>(rules => rules.Property(x => x.Name).MinLength(4))
 			.WithValidationRules<SecondSearch>(rules => rules.Property(x => x.Code).MinLength(7));
@@ -37,6 +41,8 @@ public class OpenApiOperationTests
 		MinLength("/guid", "Name").ShouldBe(4);
 		MinLength("/service", "Name").ShouldBe(6);
 		MinLength("/address", "Name").ShouldBe(4);
+		MinLength("/header", "Token").ShouldBe(8);
+		MinLength("/route/{id}", "Id").ShouldBe(9);
 		JsonElement addressSchema = Parameter("/address", "address").GetProperty("schema");
 		if (addressSchema.TryGetProperty("type", out JsonElement type))
 		{
@@ -101,5 +107,7 @@ public class OpenApiOperationTests
 	public record SearchV2(string Name);
 	public record DeleteV2(string Name);
 	public record SecondSearch(string Code);
+	public record HeaderSearch([property: FromHeader] string Token);
+	public record RouteSearch([property: FromRoute] string Id);
 	public sealed class ProbeService;
 }
