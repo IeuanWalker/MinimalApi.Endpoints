@@ -2,6 +2,7 @@ using System.Reflection;
 using FluentValidation;
 using FluentValidation.Internal;
 using FluentValidation.Validators;
+using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.PropertyEnhancer.Core;
 using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.PropertyEnhancer.Validation;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.OpenApi;
@@ -44,8 +45,7 @@ partial class ValidationDocumentTransformer
 			}
 		}
 
-		// Manually registered validators may have no generated metadata. Probe only the current
-		// document's request types instead of searching every type in every loaded assembly.
+		// Discover manually registered validators for the current document's request types.
 		foreach (ApiDescription description in context.DescriptionGroups.SelectMany(group => group.Items))
 		{
 			foreach (ApiParameterDescription parameter in description.ParameterDescriptions)
@@ -54,6 +54,38 @@ partial class ValidationDocumentTransformer
 				if (modelType is not null && seen.Add(modelType))
 				{
 					yield return new ValidatorRegistration(modelType, typeof(IValidator<>).MakeGenericType(modelType));
+				}
+			}
+		}
+
+		// Manual validators, including validators for nested models, may not have metadata
+		// or appear in the API descriptions. Retain the existing assembly discovery fallback
+		// even when some generated metadata is available.
+		foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+		{
+			if (!SchemaTypeResolver.ShouldInspectAssembly(assembly))
+			{
+				continue;
+			}
+
+			foreach (Type type in SchemaTypeResolver.GetLoadableTypes(() => assembly.GetTypes()))
+			{
+				if (type.IsAbstract || type.IsInterface)
+				{
+					continue;
+				}
+
+				Type? validatorInterface = type.GetInterfaces().FirstOrDefault(i =>
+					i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IValidator<>));
+				if (validatorInterface?.AssemblyQualifiedName is null)
+				{
+					continue;
+				}
+
+				Type modelType = validatorInterface.GetGenericArguments()[0];
+				if (seen.Add(modelType))
+				{
+					yield return new ValidatorRegistration(modelType, validatorInterface);
 				}
 			}
 		}

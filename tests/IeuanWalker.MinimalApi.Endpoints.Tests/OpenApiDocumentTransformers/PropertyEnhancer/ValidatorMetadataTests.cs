@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.RequestPropertyEnhancer;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.OpenApi;
@@ -23,7 +23,7 @@ public class ValidatorMetadataTests
 	}
 
 	[Fact]
-	public async Task ManualRegistrationIsDiscoveredFromTheDocumentWithoutScanningUnrelatedValidators()
+	public async Task ManualRegistrationIsDiscoveredFromTheDocument()
 	{
 		using ServiceProvider services = new ServiceCollection()
 			.AddSingleton<IValidator<Request>>(CreateValidator(12))
@@ -33,6 +33,24 @@ public class ValidatorMetadataTests
 		OpenApiSchema schema = await Transform(services, typeof(Request));
 
 		schema.MaxLength.ShouldBe(12);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task ManuallyRegisteredNestedValidatorIsDiscoveredWithoutMetadata(bool hasGeneratedMetadata)
+	{
+		ServiceCollection registrations = new();
+		registrations.AddSingleton<IValidator<NestedModel>, NestedModelValidator>();
+		if (hasGeneratedMetadata)
+		{
+			registrations.AddValidatorMetadata<Request>();
+		}
+		using ServiceProvider services = registrations.BuildServiceProvider();
+
+		OpenApiSchema schema = await TransformModel(services, typeof(NestedModel), typeof(Request));
+
+		schema.MaxLength.ShouldBe(17);
 	}
 
 	[Fact]
@@ -77,6 +95,11 @@ public class ValidatorMetadataTests
 
 	static async Task<OpenApiSchema> Transform(IServiceProvider services, params Type[] parameters)
 	{
+		return await TransformModel(services, typeof(Request), parameters);
+	}
+
+	static async Task<OpenApiSchema> TransformModel(IServiceProvider services, Type model, params Type[] parameters)
+	{
 		ApiDescription description = new();
 		foreach (Type parameter in parameters)
 		{
@@ -99,7 +122,7 @@ public class ValidatorMetadataTests
 		{
 			Components = new OpenApiComponents
 			{
-				Schemas = new Dictionary<string, IOpenApiSchema> { [typeof(Request).FullName!] = request }
+				Schemas = new Dictionary<string, IOpenApiSchema> { [model.FullName!] = request }
 			}
 		};
 
@@ -110,4 +133,9 @@ public class ValidatorMetadataTests
 
 	sealed record Request(string Name);
 	sealed record Unrelated;
+	sealed record NestedModel(string Name);
+	sealed class NestedModelValidator : AbstractValidator<NestedModel>
+	{
+		public NestedModelValidator() => RuleFor(x => x.Name).MaximumLength(17);
+	}
 }

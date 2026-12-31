@@ -31,16 +31,9 @@ The generated methods call ASP.NET Core's dependency injection and route mapping
 
 ## FluentValidation in OpenAPI
 
-When you enable `EnhancePropertiesAndValidation()`, generated registrations include the model types needed to discover FluentValidation rules. The OpenAPI transformer also checks the current document's request parameters for manually registered validators.
+When you enable `EnhancePropertiesAndValidation()`, generated registrations include model metadata to help discover FluentValidation rules. Manually registered validators are also discovered, including validators for nested models and when the source generator is not used.
 
-If you register a validator manually for a model that does not appear in the API parameter descriptions, such as a nested address, add its metadata alongside its registration.
-
-```csharp
-builder.Services.AddSingleton<IValidator<Address>, AddressValidator>();
-builder.Services.AddValidatorMetadata<Address>();
-```
-
-`AddValidatorMetadata<T>()` only enables discovery for documentation. It does not register a validator or enable request validation. Optional OpenAPI features still use reflection for schema and validation details.
+`AddValidatorMetadata<T>()` can explicitly provide model metadata for documentation. It does not register a validator or enable request validation. OpenAPI discovery retains an assembly scan for compatibility with manually registered validators.
 
 ## Full access to configure your endpoints
 You have complete access to the `RouteHandlerBuilder`, so you can configure endpoints exactly like standard Minimal APIs:

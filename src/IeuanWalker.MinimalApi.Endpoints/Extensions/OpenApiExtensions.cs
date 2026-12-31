@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers;
 using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.PropertyEnhancer;
 using IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.PropertyEnhancer.Core;
@@ -22,8 +22,8 @@ public static class OpenApiExtensions
 {
 	/// <summary>
 	/// Makes an existing <see cref="IValidator{T}"/> registration discoverable by the OpenAPI transformer.
-	/// Generated registrations include this metadata automatically. Use this for manually registered
-	/// validators of nested models that do not appear in the API's parameter descriptions.
+	/// Generated registrations include this metadata automatically. Manual registrations may also
+	/// be discovered from API descriptions or by the assembly discovery fallback.
 	/// </summary>
 	public static IServiceCollection AddValidatorMetadata<T>(this IServiceCollection services)
 	{
