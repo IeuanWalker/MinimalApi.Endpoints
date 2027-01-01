@@ -1,40 +1,10 @@
 ﻿using IeuanWalker.MinimalApi.Endpoints.Generator.Extensions;
-using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace IeuanWalker.MinimalApi.Endpoints.Generator.Helpers;
 
 static class WithTagsHelpers
 {
-	public static string? GetTags(this TypeDeclarationSyntax typeDeclaration)
-	{
-		MethodDeclarationSyntax? configureMethod = typeDeclaration.Members.GetConfigureMethod();
-
-		if (configureMethod is null)
-		{
-			return null;
-		}
-
-		IEnumerable<InvocationExpressionSyntax> withTagsCalls = configureMethod.DescendantNodes()
-			.OfType<InvocationExpressionSyntax>()
-			.Where(invocation => invocation.Expression is MemberAccessExpressionSyntax memberAccess && memberAccess.Name.Identifier.ValueText == "WithTags");
-
-		InvocationExpressionSyntax? firstWithNameCall = withTagsCalls.FirstOrDefault();
-
-		if (firstWithNameCall?.ArgumentList.Arguments.Count > 0)
-		{
-			ArgumentSyntax argument = firstWithNameCall.ArgumentList.Arguments[0];
-
-			if (argument.Expression is LiteralExpressionSyntax literal && literal.Token.IsKind(SyntaxKind.StringLiteralToken))
-			{
-				return literal.Token.ValueText;
-			}
-		}
-
-		return null;
-	}
-
 	public static void GenerateAndAddTags(this IndentedTextBuilder builder, string pattern)
 	{
 		string? apiName = ExtractApiNameFromPattern(pattern);
@@ -45,7 +15,7 @@ static class WithTagsHelpers
 		}
 
 		builder.AppendLine();
-		builder.Append($".WithTags(\"{apiName!.ToUpperFirstLetter()}\")");
+		builder.Append($".WithTags({SymbolDisplay.FormatLiteral(apiName!.ToUpperFirstLetter(), true)})");
 	}
 
 	static string? ExtractApiNameFromPattern(string pattern)

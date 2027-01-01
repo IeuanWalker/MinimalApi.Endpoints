@@ -29,7 +29,7 @@ static class SourceGeneratorExtensions
 		return null;
 	}
 
-	internal static MethodDeclarationSyntax? GetConfigureMethod(this SyntaxList<MemberDeclarationSyntax> members)
+	internal static MethodDeclarationSyntax? GetConfigureMethod(this SyntaxList<MemberDeclarationSyntax> members, SemanticModel? model = null)
 	{
 		return members
 			.OfType<MethodDeclarationSyntax>()
@@ -37,7 +37,7 @@ static class SourceGeneratorExtensions
 				&& m.Modifiers.Any(mod => mod.IsKind(SyntaxKind.StaticKeyword))
 				&& HasRouteHandlerBuilderParameter(m));
 
-		static bool HasRouteHandlerBuilderParameter(MethodDeclarationSyntax method)
+		bool HasRouteHandlerBuilderParameter(MethodDeclarationSyntax method)
 		{
 			// Check if method has exactly one parameter of type RouteHandlerBuilder
 			if (method.ParameterList.Parameters.Count != 1)
@@ -47,7 +47,13 @@ static class SourceGeneratorExtensions
 
 			ParameterSyntax parameter = method.ParameterList.Parameters[0];
 
-			// Check if parameter type is RouteHandlerBuilder (handle both simple and qualified names)
+			// Resolve aliases before falling back to the syntax of incomplete declarations.
+			if (model is not null && parameter.Type is not null &&
+				model.GetTypeInfo(parameter.Type).Type is { TypeKind: not TypeKind.Error } type)
+			{
+				return type.Name is "RouteHandlerBuilder" or "WebApplication";
+			}
+
 			return parameter.Type switch
 			{
 				IdentifierNameSyntax identifierName => identifierName.Identifier.ValueText is "RouteHandlerBuilder" or "WebApplication",
