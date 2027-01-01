@@ -22,7 +22,7 @@ public class StartupBenchmarks
 
 	Action<WebApplicationBuilder> register = null!;
 	Action<WebApplication> map = null!;
-	WebApplicationBuilder builder = null!;
+	WebApplicationBuilder? builder;
 	WebApplication? app;
 	HttpClient? client;
 	AssemblyLoadContext context = null!;
@@ -83,14 +83,14 @@ public class StartupBenchmarks
 	}
 
 	[Benchmark]
-	public void AddEndpoints() => register(builder);
+	public void AddEndpoints() => register(builder!);
 
 	[IterationSetup(Target = nameof(MapEndpoints))]
 	public void BuildHost()
 	{
 		PrepareBuilder();
 		AddEndpoints();
-		app = builder.Build();
+		app = builder!.Build();
 	}
 
 	[Benchmark]
@@ -150,6 +150,9 @@ public class StartupBenchmarks
 	{
 		client?.Dispose();
 		client = null;
+		// AddEndpoints only registers services. Build outside the timed call so the host owns cleanup.
+		app ??= builder?.Build();
+		builder = null;
 		if (app != null) await app.DisposeAsync();
 		app = null;
 	}

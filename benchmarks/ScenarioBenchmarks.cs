@@ -95,6 +95,8 @@ public class ScenarioBenchmarks
 		var grouping = FixtureCompiler.Parse(group);
 		var original = FixtureCompiler.Host(first, grouping, FixtureCompiler.Parse("public record Input(int Value);"),
 			Endpoint(1), Endpoint(2));
+		if (Change == Edit.LargeGroup)
+			original = original.AddSyntaxTrees(Enumerable.Range(3, 997).Select(i => Endpoint(i)));
 		if (Change != Edit.AddValidator) original = original.AddSyntaxTrees(validation);
 		if (Change == Edit.ImportFeature)
 		{
@@ -120,8 +122,7 @@ public class ScenarioBenchmarks
 			Edit.KeyedService => original.ReplaceSyntaxTree(first, Endpoint(0, "([FromKeyedServices(\"main\")] object service)")),
 			Edit.AddValidator => original.AddSyntaxTrees(validation),
 			Edit.RemoveValidator => original.RemoveSyntaxTrees(validation),
-			Edit.ChangeGroup => original.ReplaceSyntaxTree(grouping, FixtureCompiler.Parse(group.Replace("/bookings", "/items"))),
-			Edit.LargeGroup => original.AddSyntaxTrees(Enumerable.Range(3, 997).Select(i => Endpoint(i))),
+			Edit.ChangeGroup or Edit.LargeGroup => original.ReplaceSyntaxTree(grouping, FixtureCompiler.Parse(group.Replace("/bookings", "/items"))),
 			Edit.MissingVerb => original.ReplaceSyntaxTree(first, Endpoint(0, route: "")),
 			Edit.DuplicateRoute => original.AddSyntaxTrees(Endpoint(3, route: "1")),
 			Edit.DuplicateValidator => original.AddSyntaxTrees(FixtureCompiler.Parse(validator.Replace("Check", "Other"))),
@@ -131,6 +132,9 @@ public class ScenarioBenchmarks
 		};
 		baseline = CSharpGeneratorDriver.Create(new EndpointGenerator());
 		if (Change is not (Edit.ImportFeature or Edit.ImportMany)) baseline = baseline.RunGenerators(original);
+
+		if (Change == Edit.LargeGroup && original.SyntaxTrees.Length != changed.SyntaxTrees.Length)
+			throw new InvalidOperationException("A group edit must preserve the existing endpoints.");
 
 		var run = Generate().GetRunResult();
 		string? expected = Change switch { Edit.MissingVerb => "MINAPI001", Edit.DuplicateValidator => "MINAPI007", _ => null };
@@ -145,7 +149,7 @@ public class ScenarioBenchmarks
 		};
 		if (code.Split(".MapPost(").Length - 1 != count ||
 			(Change == Edit.SharedValidator && code.Contains("Library0.Check")) ||
-			(Change == Edit.ChangeGroup && !code.Contains("/items")))
+			(Change is Edit.ChangeGroup or Edit.LargeGroup && !code.Contains("/items")))
 			throw new InvalidOperationException($"Unexpected output for {Change}");
 	}
 

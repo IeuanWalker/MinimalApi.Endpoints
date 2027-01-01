@@ -44,6 +44,16 @@ test('creates both framework reports before deleting only the previous bot repor
   assert.equal(calls[1],1);
 });
 
+test('ignores comments missing an author or body when replacing a report', async () => {
+  const {args,calls,previous} = fixture();
+  args.github.paginate = async () => [
+    {...previous,id:2,user:null}, {...previous,id:3,body:null}, previous
+  ];
+  await publish(args);
+  assert.equal(calls.length,2);
+  assert.equal(calls[1],previous.id);
+});
+
 test('failed publication keeps existing comment', async () => {
   const {args,calls} = fixture();
   args.github.rest.issues.createComment = async () => { throw Error('failed'); };

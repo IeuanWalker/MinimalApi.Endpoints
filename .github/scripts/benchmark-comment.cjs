@@ -51,7 +51,7 @@ async function publish({github, context, reports}) {
 
   const issue = {...repo, issue_number: pr.number};
   const comments = await github.paginate(github.rest.issues.listComments, {...issue, per_page: 100});
-  const previous = comments.filter(c => c.user.login === 'github-actions[bot]' && c.body.startsWith(marker));
+  const previous = comments.filter(c => c.user?.login === 'github-actions[bot]' && c.body?.startsWith(marker));
   const id = run.run_number + '.' + run.run_attempt;
   for (const comment of previous) {
     const [number, attempt] = comment.body.slice(marker.length).split(' ')[0].split('.').map(Number);
