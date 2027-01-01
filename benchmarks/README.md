@@ -24,8 +24,10 @@ The small host has ten endpoints and ten validators. The shared case imports an 
 
 | Mode | Launches | Warm-ups | Iterations | Target duration | Generator sizes |
 |---|---:|---:|---:|---:|---|
-| PR | 3 | 5 | 10 | 250 ms | 10, 100 |
+| PR | 2 | 3 | 6 | 150 ms | 10, 100 |
 | Full | 5 | 10 | 20 | 500 ms | 10, 100, 500, 1,000 |
+
+Each framework runs three parallel jobs. Generator covers generation and incremental scenarios (22 PR cases), Startup covers registration and host lifecycle (14), and Runtime covers cached delegates (12). Each job measures both revisions sequentially on one runner when comparing commits. Reports and artifacts are separate per framework and suite.
 
 The 1,000-endpoint group edit runs in both modes. Startup benchmarks use fresh hosts and one invocation per iteration, so durations can be shorter than the target. Set `BENCHMARK_FULL=true` to include the extra sizes locally. Run `--job Dry` for a functional check.
 

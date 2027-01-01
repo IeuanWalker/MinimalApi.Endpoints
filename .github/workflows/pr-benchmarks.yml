@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   benchmarks:
-    name: Compare benchmarks (${{ matrix.framework }})
+    name: Compare ${{ matrix.suite }} benchmarks (${{ matrix.framework }})
     runs-on: windows-2025
     timeout-minutes: 300
     env:
@@ -33,6 +33,7 @@ jobs:
       fail-fast: false
       matrix:
         framework: [ net10.0, net11.0 ]
+        suite: [ Generator, Startup, Runtime ]
 
     steps:
       - name: Check out PR head
@@ -77,20 +78,27 @@ jobs:
         shell: pwsh
         env:
           FRAMEWORK: ${{ matrix.framework }}
+          SUITE: ${{ matrix.suite }}
           BuildInParallel: 'false'
           RestoreBuildInParallel: 'false'
         run: |
+          $filters = @(switch ($env:SUITE) {
+            Generator { '*GeneratorBenchmarks*', '*ScenarioBenchmarks*' }
+            Startup   { '*StartupBenchmarks*' }
+            Runtime   { '*RuntimeHandlerBenchmarks*' }
+            default   { throw "Unknown benchmark suite $env:SUITE" }
+          })
           $settings = if ($env:BENCHMARK_FULL -eq 'true') {
             @('--launchCount', '5', '--warmupCount', '10', '--iterationCount', '20', '--iterationTime', '500')
           } else {
-            @('--launchCount', '3', '--warmupCount', '5', '--iterationCount', '10', '--iterationTime', '250')
+            @('--launchCount', '2', '--warmupCount', '3', '--iterationCount', '6', '--iterationTime', '150')
           }
           $revisions = if ($env:COMPARE -eq 'true') { 'base','pr' } else { 'pr' }
           foreach ($revision in $revisions) {
             Push-Location $revision
             try {
               $artifacts = Join-Path $env:GITHUB_WORKSPACE "benchmark-results/$env:FRAMEWORK/$revision"
-              dotnet "benchmarks/bin/Release/$env:FRAMEWORK/EndpointBenchmarks.dll" --filter '*GeneratorBenchmarks*' '*ScenarioBenchmarks*' '*RuntimeHandlerBenchmarks*' '*StartupBenchmarks*' @settings --exporters json --artifacts $artifacts
+              dotnet "benchmarks/bin/Release/$env:FRAMEWORK/EndpointBenchmarks.dll" --filter @filters @settings --exporters json --artifacts $artifacts
               if ($LASTEXITCODE) { throw "Benchmarks failed for $revision" }
             }
             finally { Pop-Location }
@@ -105,13 +113,13 @@ jobs:
             $options.BasePath = "$dir/base/results"
             $options.BaseRevision = git -C base rev-parse HEAD
           }
-          & ./pr/benchmarks/Compare-Benchmarks.ps1 @options -PullRequestPath "$dir/pr/results" -OutputPath "$dir/comparison.md" -Framework ${{ matrix.framework }} -PullRequestRevision (git -C pr rev-parse HEAD)
+          & ./pr/benchmarks/Compare-Benchmarks.ps1 @options -Suite ${{ matrix.suite }} -PullRequestPath "$dir/pr/results" -OutputPath "$dir/comparison.md" -Framework ${{ matrix.framework }} -PullRequestRevision (git -C pr rev-parse HEAD)
           Get-Content "$dir/comparison.md" -Raw | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
       - name: Upload benchmark reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: benchmarks-${{ matrix.framework }}
+          name: benchmarks-${{ matrix.framework }}-${{ matrix.suite }}
           path: benchmark-results/${{ matrix.framework }}
           if-no-files-found: warn

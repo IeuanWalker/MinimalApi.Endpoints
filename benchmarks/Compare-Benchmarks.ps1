@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
 	[string] $BasePath,
+	[ValidateSet('Generator', 'Startup', 'Runtime', 'All')] [string] $Suite = 'All',
 	[Parameter(Mandatory)] [string] $PullRequestPath,
 	[Parameter(Mandatory)] [string] $OutputPath,
 	[Parameter(Mandatory)] [string] $Framework,
@@ -10,20 +11,31 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+$full = $env:BENCHMARK_FULL -eq 'true'
+$expectedCases = @{}
+if ($Suite -in 'Generator', 'All') {
+	$expectedCases.GeneratorBenchmarks = if ($full) { 12 } else { 6 }
+	$expectedCases.ScenarioBenchmarks = 16
+}
+if ($Suite -in 'Startup', 'All') {
+	$expectedCases.StartupBenchmarks = if ($full) { 21 } else { 14 }
+}
+if ($Suite -in 'Runtime', 'All') {
+	$expectedCases.RuntimeHandlerBenchmarks = 12
+}
+
 function Read-BenchmarkResults([string] $Path) {
 	$files = @(Get-ChildItem -LiteralPath $Path -Filter '*-report-full-compressed.json')
-	if ($files.Count -ne 4) {
-		throw "Expected four benchmark reports in $Path, found $($files.Count)."
+	if ($files.Count -ne $expectedCases.Count) {
+		throw "Expected $($expectedCases.Count) reports for $Suite in $Path, found $($files.Count)."
 	}
 
 	$results = @{}
-	foreach ($file in $files) {
-		$expected = if ($file.Name -like '*GeneratorBenchmarks*') { if ($env:BENCHMARK_FULL -eq 'true') { 12 } else { 6 } }
-			elseif ($file.Name -like '*ScenarioBenchmarks*') { 16 }
-			elseif ($file.Name -like '*StartupBenchmarks*') { if ($env:BENCHMARK_FULL -eq 'true') { 21 } else { 14 } }
-			elseif ($file.Name -like '*RuntimeHandlerBenchmarks*') { 12 }
-			else { throw "Unexpected benchmark report $($file.Name)." }
-
+	foreach ($type in $expectedCases.Keys) {
+		$matchesForType = @($files | Where-Object Name -like "*.$type-report-full-compressed.json")
+		if ($matchesForType.Count -ne 1) { throw "Expected one $type report in $Path." }
+		$file = $matchesForType[0]
+		$expected = $expectedCases[$type]
 		$report = Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json
 		if (@($report.Benchmarks).Count -ne $expected) {
 			throw "Expected $expected benchmark cases in $($file.Name)."
@@ -43,7 +55,7 @@ function Read-BenchmarkResults([string] $Path) {
 $head = Read-BenchmarkResults $PullRequestPath
 if (!$BasePath) {
 	$lines = @(
-		"## Full benchmark results ($Framework)"
+		"## Full benchmark results ($Suite, $Framework)"
 		"Revision $PullRequestRevision"
 		''
 		'| Method | Parameters | Time (ns) | Bytes/op |'
@@ -64,7 +76,7 @@ if ($base.Count -ne $head.Count -or @($base.Keys | Where-Object { !$head.Contain
 
 $culture = [Globalization.CultureInfo]::InvariantCulture
 $lines = [Collections.Generic.List[string]]::new()
-$lines.Add("## Benchmark comparison ($Framework)")
+$lines.Add("## Benchmark comparison ($Suite, $Framework)")
 $lines.Add('')
 $lines.Add(("Base: {0}  |  PR: {1}" -f $BaseRevision, $PullRequestRevision))
 $lines.Add('')
