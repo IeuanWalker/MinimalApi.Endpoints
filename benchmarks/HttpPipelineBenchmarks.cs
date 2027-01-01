@@ -4,14 +4,12 @@ using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using BenchmarkDotNet.Attributes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Logging;
 
 namespace MinimalApi.Endpoints.Benchmarks;
 
-[MemoryDiagnoser]
 public class HttpPipelineBenchmarks
 {
 	public enum Scenario
@@ -20,7 +18,6 @@ public class HttpPipelineBenchmarks
 		JsonPost, AsyncScoped, ValidationPass, ValidationFail
 	}
 
-	[ParamsAllValues]
 	public Scenario Case { get; set; }
 
 	WebApplication standard = null!;
@@ -31,7 +28,6 @@ public class HttpPipelineBenchmarks
 	string? body;
 	HttpStatusCode expected;
 
-	[GlobalSetup]
 	public async Task Setup()
 	{
 		standard = StandardApi.Api.Create(["--environment", "Production"], Configure);
@@ -85,10 +81,8 @@ public class HttpPipelineBenchmarks
 		builder.Logging.ClearProviders();
 	}
 
-	[Benchmark(Baseline = true)]
 	public Task Standard() => Measure(standardClient);
 
-	[Benchmark]
 	public Task SourceGenerator() => Measure(generatedClient);
 
 	async Task Measure(HttpClient client)
@@ -159,7 +153,6 @@ public class HttpPipelineBenchmarks
 		}
 	}
 
-	[GlobalCleanup]
 	public async Task Cleanup()
 	{
 		standardClient.Dispose();

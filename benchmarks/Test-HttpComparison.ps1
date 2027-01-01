@@ -41,7 +41,7 @@ try {
 
 	Invoke-Comparison
 	$result = Get-Content "$root/results.md" -Raw
-	foreach ($expected in '2.000 | 2.000 | 2.000 | 2.000','42 | 42 | 42 | 42','0.0% (-15.0% to +15.0%) mixed') {
+	foreach ($expected in '2.000 | 2.000 | 2.000 | 2.000','42 | 42 | 42 | 42 | 0.0% | 0.0%', 'Source generator PR vs Master % difference | Source generator PR vs Standard Minimal PR % difference','0.0% (-15.0% to +15.0%) mixed') {
 		if (!$result.Contains($expected)) { throw "Missing $expected" }
 	}
 

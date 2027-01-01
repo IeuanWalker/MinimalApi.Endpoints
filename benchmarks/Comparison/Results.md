@@ -18,41 +18,41 @@ The ten HTTP scenarios include HttpClient and TestServer. The two scoped checks 
 
 Master 32acf4c / PR ca91856 on .NET 10.0.16
 
-Standard uses inline Minimal APIs. Each value is the median of four process medians. The final two rows isolate the scoped service case.
+Standard Minimal uses inline Minimal APIs. Percentages compare the displayed medians. Positive means more time or allocation. The last two rows isolate the scoped case. See paired ranges below for variation.
 
 ### Time (µs/request)
 
-| Scenario | Master Source generator | Master Standard | PR Source generator | PR Standard |
-|---|---:|---:|---:|---:|
-| GET plain text, no DI | 7.672 | 6.836 | 7.068 | 7.048 |
-| GET 1 scoped service | 7.999 | 7.971 | 7.949 | 8.146 |
-| GET 3 mixed services | 7.966 | 7.825 | 8.134 | 8.022 |
-| GET 5 mixed services | 7.881 | 8.123 | 8.123 | 8.015 |
-| GET keyed singleton | 7.657 | 7.654 | 7.885 | 7.900 |
-| GET route + query | 9.163 | 8.183 | 8.554 | 8.605 |
-| POST JSON + scoped service | 15.881 | 15.864 | 15.806 | 15.959 |
-| GET async + scoped service | 8.744 | 8.661 | 8.776 | 8.751 |
-| POST validation, valid | 17.599 | 17.689 | 17.690 | 18.083 |
-| POST validation, rejected | 22.600 | 22.335 | 24.385 | 25.647 |
-| Scoped activation model | 0.185 | 0.148 | 0.138 | 0.133 |
-| Scoped request delegate | 1.078 | 1.049 | 1.054 | 1.042 |
+| Scenario | Source generator (master) | Standard Minimal (master) | Source generator (PR) | Standard Minimal (PR) | Source generator PR vs Master % difference | Source generator PR vs Standard Minimal PR % difference |
+|---|---:|---:|---:|---:|---:|---:|
+| GET plain text, no DI | 7.672 | 6.836 | 7.068 | 7.048 | -7.9% | +0.3% |
+| GET 1 scoped service | 7.999 | 7.971 | 7.949 | 8.146 | -0.6% | -2.4% |
+| GET 3 mixed services | 7.966 | 7.825 | 8.134 | 8.022 | +2.1% | +1.4% |
+| GET 5 mixed services | 7.881 | 8.123 | 8.123 | 8.015 | +3.1% | +1.3% |
+| GET keyed singleton | 7.657 | 7.654 | 7.885 | 7.900 | +3.0% | -0.2% |
+| GET route + query | 9.163 | 8.183 | 8.554 | 8.605 | -6.6% | -0.6% |
+| POST JSON + scoped service | 15.881 | 15.864 | 15.806 | 15.959 | -0.5% | -1.0% |
+| GET async + scoped service | 8.744 | 8.661 | 8.776 | 8.751 | +0.4% | +0.3% |
+| POST validation, valid | 17.599 | 17.689 | 17.690 | 18.083 | +0.5% | -2.2% |
+| POST validation, rejected | 22.600 | 22.335 | 24.385 | 25.647 | +7.9% | -4.9% |
+| Scoped activation model | 0.185 | 0.148 | 0.138 | 0.133 | -25.4% | +3.8% |
+| Scoped request delegate | 1.078 | 1.049 | 1.054 | 1.042 | -2.2% | +1.2% |
 
 ### Managed allocations (bytes/request)
 
-| Scenario | Master Source generator | Master Standard | PR Source generator | PR Standard |
-|---|---:|---:|---:|---:|
-| GET plain text, no DI | 8,592 | 8,096 | 8,096 | 8,096 |
-| GET 1 scoped service | 8,776 | 8,752 | 8,752 | 8,752 |
-| GET 3 mixed services | 8,808 | 8,768 | 8,768 | 8,768 |
-| GET 5 mixed services | 8,832 | 8,776 | 8,832 | 8,776 |
-| GET keyed singleton | 8,744 | 8,536 | 8,536 | 8,536 |
-| GET route + query | 10,064 | 8,872 | 8,872 | 8,872 |
-| POST JSON + scoped service | 11,562 | 11,538 | 11,539 | 11,539 |
-| GET async + scoped service | 9,065 | 9,041 | 9,041 | 9,041 |
-| POST validation, valid | 12,257 | 12,041 | 12,044 | 12,044 |
-| POST validation, rejected | 14,571 | 14,356 | 14,357 | 14,357 |
-| Scoped activation model | 432 | 408 | 408 | 408 |
-| Scoped request delegate | 2,632 | 2,608 | 2,608 | 2,608 |
+| Scenario | Source generator (master) | Standard Minimal (master) | Source generator (PR) | Standard Minimal (PR) | Source generator PR vs Master % difference | Source generator PR vs Standard Minimal PR % difference |
+|---|---:|---:|---:|---:|---:|---:|
+| GET plain text, no DI | 8,592 | 8,096 | 8,096 | 8,096 | -5.8% | 0.0% |
+| GET 1 scoped service | 8,776 | 8,752 | 8,752 | 8,752 | -0.3% | 0.0% |
+| GET 3 mixed services | 8,808 | 8,768 | 8,768 | 8,768 | -0.5% | 0.0% |
+| GET 5 mixed services | 8,832 | 8,776 | 8,832 | 8,776 | 0.0% | +0.6% |
+| GET keyed singleton | 8,744 | 8,536 | 8,536 | 8,536 | -2.4% | 0.0% |
+| GET route + query | 10,064 | 8,872 | 8,872 | 8,872 | -11.8% | 0.0% |
+| POST JSON + scoped service | 11,562 | 11,538 | 11,539 | 11,539 | -0.2% | 0.0% |
+| GET async + scoped service | 9,065 | 9,041 | 9,041 | 9,041 | -0.3% | 0.0% |
+| POST validation, valid | 12,257 | 12,041 | 12,044 | 12,044 | -1.7% | 0.0% |
+| POST validation, rejected | 14,571 | 14,356 | 14,357 | 14,357 | -1.5% | 0.0% |
+| Scoped activation model | 432 | 408 | 408 | 408 | -5.6% | 0.0% |
+| Scoped request delegate | 2,632 | 2,608 | 2,608 | 2,608 | -0.9% | 0.0% |
 
 ### Timing variation
 
@@ -79,41 +79,41 @@ Ranges are descriptive, not confidence intervals. TestServer includes client ove
 
 Master 32acf4c / PR ca91856 on .NET 11.0.1
 
-Standard uses inline Minimal APIs. Each value is the median of four process medians. The final two rows isolate the scoped service case.
+Standard Minimal uses inline Minimal APIs. Percentages compare the displayed medians. Positive means more time or allocation. The last two rows isolate the scoped case. See paired ranges below for variation.
 
 ### Time (µs/request)
 
-| Scenario | Master Source generator | Master Standard | PR Source generator | PR Standard |
-|---|---:|---:|---:|---:|
-| GET plain text, no DI | 8.746 | 7.688 | 8.361 | 8.174 |
-| GET 1 scoped service | 8.738 | 8.964 | 9.470 | 9.722 |
-| GET 3 mixed services | 9.409 | 9.243 | 9.376 | 9.477 |
-| GET 5 mixed services | 8.912 | 9.015 | 9.514 | 9.606 |
-| GET keyed singleton | 9.007 | 8.881 | 9.419 | 9.224 |
-| GET route + query | 10.982 | 9.484 | 9.758 | 9.905 |
-| POST JSON + scoped service | 19.771 | 19.512 | 19.967 | 20.176 |
-| GET async + scoped service | 9.736 | 9.568 | 9.995 | 9.968 |
-| POST validation, valid | 22.434 | 22.588 | 22.194 | 21.798 |
-| POST validation, rejected | 27.061 | 27.093 | 27.832 | 27.328 |
-| Scoped activation model | 0.167 | 0.126 | 0.128 | 0.129 |
-| Scoped request delegate | 1.037 | 1.021 | 1.001 | 1.010 |
+| Scenario | Source generator (master) | Standard Minimal (master) | Source generator (PR) | Standard Minimal (PR) | Source generator PR vs Master % difference | Source generator PR vs Standard Minimal PR % difference |
+|---|---:|---:|---:|---:|---:|---:|
+| GET plain text, no DI | 8.746 | 7.688 | 8.361 | 8.174 | -4.4% | +2.3% |
+| GET 1 scoped service | 8.738 | 8.964 | 9.470 | 9.722 | +8.4% | -2.6% |
+| GET 3 mixed services | 9.409 | 9.243 | 9.376 | 9.477 | -0.4% | -1.1% |
+| GET 5 mixed services | 8.912 | 9.015 | 9.514 | 9.606 | +6.8% | -1.0% |
+| GET keyed singleton | 9.007 | 8.881 | 9.419 | 9.224 | +4.6% | +2.1% |
+| GET route + query | 10.982 | 9.484 | 9.758 | 9.905 | -11.1% | -1.5% |
+| POST JSON + scoped service | 19.771 | 19.512 | 19.967 | 20.176 | +1.0% | -1.0% |
+| GET async + scoped service | 9.736 | 9.568 | 9.995 | 9.968 | +2.7% | +0.3% |
+| POST validation, valid | 22.434 | 22.588 | 22.194 | 21.798 | -1.1% | +1.8% |
+| POST validation, rejected | 27.061 | 27.093 | 27.832 | 27.328 | +2.8% | +1.8% |
+| Scoped activation model | 0.167 | 0.126 | 0.128 | 0.129 | -23.4% | -0.8% |
+| Scoped request delegate | 1.037 | 1.021 | 1.001 | 1.010 | -3.5% | -0.9% |
 
 ### Managed allocations (bytes/request)
 
-| Scenario | Master Source generator | Master Standard | PR Source generator | PR Standard |
-|---|---:|---:|---:|---:|
-| GET plain text, no DI | 9,975 | 9,479 | 9,480 | 9,480 |
-| GET 1 scoped service | 10,162 | 10,136 | 10,143 | 10,142 |
-| GET 3 mixed services | 10,201 | 10,163 | 10,160 | 10,162 |
-| GET 5 mixed services | 10,220 | 10,165 | 10,170 | 10,172 |
-| GET keyed singleton | 10,128 | 9,922 | 9,925 | 9,923 |
-| GET route + query | 11,492 | 10,280 | 10,286 | 10,288 |
-| POST JSON + scoped service | 13,136 | 13,113 | 13,152 | 13,150 |
-| GET async + scoped service | 10,564 | 10,542 | 10,541 | 10,541 |
-| POST validation, valid | 13,982 | 13,727 | 13,810 | 13,802 |
-| POST validation, rejected | 16,477 | 16,241 | 16,318 | 16,326 |
-| Scoped activation model | 432 | 408 | 408 | 408 |
-| Scoped request delegate | 2,632 | 2,608 | 2,608 | 2,608 |
+| Scenario | Source generator (master) | Standard Minimal (master) | Source generator (PR) | Standard Minimal (PR) | Source generator PR vs Master % difference | Source generator PR vs Standard Minimal PR % difference |
+|---|---:|---:|---:|---:|---:|---:|
+| GET plain text, no DI | 9,975 | 9,479 | 9,480 | 9,480 | -5.0% | 0.0% |
+| GET 1 scoped service | 10,162 | 10,136 | 10,143 | 10,142 | -0.2% | 0.0% |
+| GET 3 mixed services | 10,201 | 10,163 | 10,160 | 10,162 | -0.4% | 0.0% |
+| GET 5 mixed services | 10,220 | 10,165 | 10,170 | 10,172 | -0.5% | 0.0% |
+| GET keyed singleton | 10,128 | 9,922 | 9,925 | 9,923 | -2.0% | 0.0% |
+| GET route + query | 11,492 | 10,280 | 10,286 | 10,288 | -10.5% | 0.0% |
+| POST JSON + scoped service | 13,136 | 13,113 | 13,152 | 13,150 | +0.1% | 0.0% |
+| GET async + scoped service | 10,564 | 10,542 | 10,541 | 10,541 | -0.2% | 0.0% |
+| POST validation, valid | 13,982 | 13,727 | 13,810 | 13,802 | -1.2% | +0.1% |
+| POST validation, rejected | 16,477 | 16,241 | 16,318 | 16,326 | -1.0% | 0.0% |
+| Scoped activation model | 432 | 408 | 408 | 408 | -5.6% | 0.0% |
+| Scoped request delegate | 2,632 | 2,608 | 2,608 | 2,608 | -0.9% | 0.0% |
 
 ### Timing variation
 

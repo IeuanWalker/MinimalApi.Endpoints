@@ -89,15 +89,19 @@ if ($base.Runtime -ne $head.Runtime) { throw 'Runtimes must match.' }
 $culture = [Globalization.CultureInfo]::InvariantCulture
 
 function Format-Comparison([string] $Metric) {
-	'| Scenario | Master Source generator | Master Standard | PR Source generator | PR Standard |'
-	'|---|---:|---:|---:|---:|'
+	'| Scenario | Source generator (master) | Standard Minimal (master) | Source generator (PR) | Standard Minimal (PR) | Source generator PR vs Master % difference | Source generator PR vs Standard Minimal PR % difference |'
+	'|---|---:|---:|---:|---:|---:|---:|'
 	foreach ($case in $cases.Keys) {
-		$format = if ($Metric -eq 'Time') { 'F3' } else { 'N0' }
-		$cells = foreach ($revision in $base, $head) {
+		$digits = if ($Metric -eq 'Time') { 3 } else { 0 }
+		$values = foreach ($revision in $base, $head) {
 			foreach ($method in 'Generator', 'Standard') {
 				$property = "$method$Metric"
-				(Get-Median $revision[$case].$property).ToString($format, $culture)
+				[Math]::Round((Get-Median $revision[$case].$property), $digits)
 			}
+		}
+		$cells = $values | ForEach-Object { $_.ToString("N$digits", $culture) }
+		foreach ($reference in 0,3) {
+			$cells += Format-Percent (100 * ($values[2] / $values[$reference] - 1))
 		}
 		"| $($cases[$case]) | $($cells -join ' | ') |"
 	}
@@ -118,7 +122,7 @@ $summary = @(
 	''
 	"Master $BaseRevision / PR $HeadRevision on .NET $($base.Runtime)"
 	''
-	'Standard uses inline Minimal APIs. Each value is the median of four process medians. The final two rows isolate the scoped service case.'
+	'Standard Minimal uses inline Minimal APIs. Percentages compare the displayed medians. Positive means more time or allocation. The last two rows isolate the scoped case. See paired ranges below for variation.'
 	''
 	'### Time (µs/request)'
 	''
@@ -146,4 +150,23 @@ $summary = @(
 	''
 	'Ranges are descriptive, not confidence intervals. TestServer includes client overhead. Process-wide allocation counts include background work.'
 )
+if ($env:BENCHMARK_COMMENT_PATH) {
+	# Only pass numeric medians across the trust boundary. The publisher builds its own Markdown.
+	$rows = foreach ($case in $cases.Keys) {
+		$row = @{}
+		foreach ($metric in 'Time','Bytes') {
+			$row[$metric] = @(foreach ($revision in $base,$head) {
+				foreach ($method in 'Generator','Standard') {
+					$property = "$method$metric"
+					Get-Median $revision[$case].$property
+				}
+			})
+		}
+		$row.Case = $case
+		$row.Mixed = ($head[$case].Delta | Measure-Object -Minimum).Minimum -le 0 -and
+			($head[$case].Delta | Measure-Object -Maximum).Maximum -ge 0
+		$row
+	}
+	ConvertTo-Json -InputObject @($rows) -Depth 4 | Set-Content $env:BENCHMARK_COMMENT_PATH -Encoding utf8
+}
 $summary | Set-Content -LiteralPath $OutputPath -Encoding utf8
