@@ -16,10 +16,10 @@ jobs:
       id-token: write  # enable GitHub OIDC token issuance for this job
     runs-on: windows-latest
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
 
     - name: Setup .NET ${{ env.NET_VERSION }}
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: ${{ env.NET_VERSION }}
 
@@ -34,13 +34,13 @@ jobs:
     - name: Build
       run: dotnet build ${{ env.PROJECT_LIBRARY }} -c Release /p:Version=${{ github.event.release.tag_name }} --no-restore
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
         name: NuGet
         path: ${{ env.NUGET_PATH }}
 
     - name: Setup NuGet
-      uses: NuGet/setup-nuget@v1.1.1
+      uses: NuGet/setup-nuget@v3.1.0
 
       # Get a short-lived NuGet API key
     - name: NuGet login (OIDC → temp API key)
