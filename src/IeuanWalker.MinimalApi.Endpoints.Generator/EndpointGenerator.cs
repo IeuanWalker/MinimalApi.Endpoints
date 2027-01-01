@@ -212,7 +212,7 @@ public partial class EndpointGenerator : IIncrementalGenerator
 
 		(ITypeSymbol? request, ITypeSymbol? response) = GetSignature(compilation, typeSymbol);
 
-		return new EndpointInfo(
+		return WithActivation(compilation, typeSymbol, new EndpointInfo(
 			typeName,
 			verbAndPattern.Value.verb,
 			verbAndPattern.Value.pattern,
@@ -225,7 +225,7 @@ public partial class EndpointGenerator : IIncrementalGenerator
 			response?.ToDisplayString(),
 			location,
 			diagnostics,
-			response is not null && IsNullableResponse(response));
+			response is not null && IsNullableResponse(response)));
 	}
 
 	static (ITypeSymbol? Request, ITypeSymbol? Response) GetSignature(Compilation compilation, INamedTypeSymbol typeSymbol)
@@ -448,7 +448,10 @@ public partial class EndpointGenerator : IIncrementalGenerator
 							builder.AppendLine($"builder.Services.AddSingleton<IValidator<global::{endpoint.RequestType}>, global::{requestValidator.TypeName}>();");
 						}
 
-						builder.AppendLine($"builder.Services.AddScoped<global::{endpoint.TypeName}>();");
+						if (endpoint.Dependencies.IsDefault)
+						{
+							builder.AppendLine($"builder.Services.AddScoped<global::{endpoint.TypeName}>();");
+						}
 					}
 				}
 

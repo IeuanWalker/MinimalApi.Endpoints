@@ -18,5 +18,6 @@ public sealed class EndpointManifestAttribute(int version, Type implementation) 
 	public string? BindingName { get; set; }
 	public bool DisableValidation { get; set; }
 	public bool HasInternalValidator { get; set; }
+	public bool UseScopedActivation { get; set; }
 	public bool ResponseIsNullable { get; set; }
 }

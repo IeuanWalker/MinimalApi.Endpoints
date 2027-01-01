@@ -134,6 +134,11 @@ public partial class EndpointGenerator
 				{
 					source.Append(", DisableValidation = true");
 				}
+				// Parameter defaults and aliases may no longer be visible in compiled metadata.
+				if (endpoint.Dependencies.IsDefault)
+				{
+					source.Append(", UseScopedActivation = true");
+				}
 				if (endpoint.ResponseIsNullable)
 				{
 					source.Append(", ResponseIsNullable = true");
@@ -396,8 +401,9 @@ public partial class EndpointGenerator
 			return null;
 		}
 
-		return new EndpointInfo(name, method, pattern, Text("WithName"), Text("WithTags"),
+		EndpointInfo endpoint = new(name, method, pattern, Text("WithName"), Text("WithTags"),
 			group?.ToDisplayString(), request?.ToDisplayString(modelTypeFormat), binding,
 			Value("DisableValidation") is true, response?.ToDisplayString(), default, [], Value("ResponseIsNullable") is true);
+		return Value("UseScopedActivation") is true ? endpoint : WithActivation(compilation, type, endpoint, canReference);
 	}
 }

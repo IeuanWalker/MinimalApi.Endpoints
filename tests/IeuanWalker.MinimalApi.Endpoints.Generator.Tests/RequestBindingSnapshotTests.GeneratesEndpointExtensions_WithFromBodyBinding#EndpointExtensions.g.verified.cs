@@ -20,7 +20,6 @@ public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
-		builder.Services.AddScoped<global::TestNamespace.CreateUserEndpoint>();
 
 		return builder;
 	}
@@ -31,8 +30,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder post_Users_0 = app
 			.MapPost("/api/users", static (
 				[FromBody] global::TestNamespace.CreateUserRequest request,
-				[FromServices] global::TestNamespace.CreateUserEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.CreateUserEndpoint().Handle(request, ct))
 			.WithTags("Users")
 			.WithName("post_Users_5ad9da7b167973c0");
 

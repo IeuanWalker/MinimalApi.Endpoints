@@ -20,7 +20,6 @@ public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
-		builder.Services.AddScoped<global::Bookings.Create>();
 
 		return builder;
 	}
@@ -37,8 +36,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder post_BookingsCreate_0 = group_bookingGroup_0
 			.MapPost("/create", static (
 				[FromBody] global::Contracts.Request request,
-				[FromServices] global::Bookings.Create endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::Bookings.Create().Handle(request, ct))
 			.WithTags("Bookings")
 			.WithName("post_BookingsCreate_c04bea4e7a2d0d4a");
 

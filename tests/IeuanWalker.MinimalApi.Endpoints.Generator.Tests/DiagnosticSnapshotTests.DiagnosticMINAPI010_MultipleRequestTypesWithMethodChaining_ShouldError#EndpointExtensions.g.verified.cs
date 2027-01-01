@@ -20,7 +20,6 @@ public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
-		builder.Services.AddScoped<global::TestNamespace.ChainedRequestTypesEndpoint>();
 
 		return builder;
 	}
@@ -31,8 +30,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder put_Items_0 = app
 			.MapPut("/api/items/{id}", static (
 				global::TestNamespace.UpdateRequest request,
-				[FromServices] global::TestNamespace.ChainedRequestTypesEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.ChainedRequestTypesEndpoint().Handle(request, ct))
 			.WithTags("Items");
 
 		global::TestNamespace.ChainedRequestTypesEndpoint.Configure(put_Items_0);

@@ -20,7 +20,6 @@ public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
-		builder.Services.AddScoped<global::LocalEndpoint>();
 
 		return builder;
 	}
@@ -30,8 +29,7 @@ public static class EndpointExtensions
 		// GET: /local
 		RouteHandlerBuilder get_Local_0 = app
 			.MapGet("/local", static (
-				[FromServices] global::LocalEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(ct))
+				CancellationToken ct) => new global::LocalEndpoint().Handle(ct))
 			.WithTags("Local")
 			.WithName("get_Local_7c612a4d7eee97c1");
 

@@ -23,9 +23,7 @@ public static class EndpointExtensions
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
 		builder.Services.AddSingleton<IValidator<global::TestNamespace.CreateUserRequest>, global::TestNamespace.CreateUserRequestValidator>();
-		builder.Services.AddScoped<global::TestNamespace.CreateUserEndpoint>();
 		builder.Services.AddSingleton<IValidator<global::TestNamespace.UpdateUserRequest>, global::TestNamespace.UpdateUserRequestValidator>();
-		builder.Services.AddScoped<global::TestNamespace.UpdateUserEndpoint>();
 
 		// Validators not directly related to an endpoints request model
 		builder.Services.AddSingleton<IValidator<global::TestNamespace.Address>, global::TestNamespace.AddressValidator>();
@@ -39,8 +37,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder post_Users_0 = app
 			.MapPost("/api/users", static (
 				global::TestNamespace.CreateUserRequest request,
-				[FromServices] global::TestNamespace.CreateUserEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.CreateUserEndpoint().Handle(request, ct))
 			.WithTags("Users")
 			.WithName("post_Users_5ad9da7b167973c0")
 			.DisableValidation()
@@ -53,8 +50,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder put_Users_1 = app
 			.MapPut("/api/users/{id}", static (
 				global::TestNamespace.UpdateUserRequest request,
-				[FromServices] global::TestNamespace.UpdateUserEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.UpdateUserEndpoint().Handle(request, ct))
 			.WithTags("Users")
 			.WithName("put_Users_22e72e5a22c54add")
 			.DisableValidation()

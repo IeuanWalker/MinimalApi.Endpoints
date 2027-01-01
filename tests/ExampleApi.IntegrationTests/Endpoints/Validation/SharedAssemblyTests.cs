@@ -21,7 +21,7 @@ public class SharedAssemblyTests : IClassFixture<ExampleApiWebApplicationFactory
 	}
 
 	[Fact]
-	public void AddEndpoints_RegistersSharedValidatorOnceAndScopesFeatureEndpoint()
+	public void AddEndpoints_RegistersSharedValidatorOnceWithoutRegisteringDirectlyConstructedEndpoint()
 	{
 		using IServiceScope first = _factory.Services.CreateScope();
 		using IServiceScope second = _factory.Services.CreateScope();
@@ -31,9 +31,7 @@ public class SharedAssemblyTests : IClassFixture<ExampleApiWebApplicationFactory
 		validator.ShouldBeOfType<SharedValidationTestModelValidator>();
 		second.ServiceProvider.GetRequiredService<IValidator<SharedValidationTestModel>>().ShouldBeSameAs(validator);
 
-		GetSharedFeatureEndpoint endpoint = first.ServiceProvider.GetServices<GetSharedFeatureEndpoint>().Single();
-		first.ServiceProvider.GetRequiredService<GetSharedFeatureEndpoint>().ShouldBeSameAs(endpoint);
-		second.ServiceProvider.GetRequiredService<GetSharedFeatureEndpoint>().ShouldNotBeSameAs(endpoint);
+		first.ServiceProvider.GetServices<GetSharedFeatureEndpoint>().ShouldBeEmpty();
 	}
 
 	[Theory]

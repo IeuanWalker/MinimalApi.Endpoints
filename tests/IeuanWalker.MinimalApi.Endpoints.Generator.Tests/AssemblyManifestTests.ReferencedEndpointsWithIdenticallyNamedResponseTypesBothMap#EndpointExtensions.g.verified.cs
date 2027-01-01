@@ -20,8 +20,6 @@ public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
-		builder.Services.AddScoped<global::Common.FirstEndpoint>();
-		builder.Services.AddScoped<global::Common.SecondEndpoint>();
 
 		return builder;
 	}
@@ -31,8 +29,7 @@ public static class EndpointExtensions
 		// GET: /First
 		RouteHandlerBuilder get_First_0 = app
 			.MapGet("/First", static (
-				[FromServices] global::Common.FirstEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(ct))
+				CancellationToken ct) => new global::Common.FirstEndpoint().Handle(ct))
 			.WithTags("First")
 			.WithName("get_First_d097c3c3c1f81cff");
 
@@ -41,8 +38,7 @@ public static class EndpointExtensions
 		// GET: /Second
 		RouteHandlerBuilder get_Second_1 = app
 			.MapGet("/Second", static (
-				[FromServices] global::Common.SecondEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(ct))
+				CancellationToken ct) => new global::Common.SecondEndpoint().Handle(ct))
 			.WithTags("Second")
 			.WithName("get_Second_1bb75c129a5417c6");
 

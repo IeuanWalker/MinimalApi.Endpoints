@@ -23,9 +23,7 @@ public static class EndpointExtensions
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
 		builder.Services.AddSingleton<IValidator<global::System.String>, global::TextValidator>();
-		builder.Services.AddScoped<global::Feature.Save>();
 		builder.Services.AddSingleton<IValidator<global::System.Byte[]>, global::Feature.BytesValidator>();
-		builder.Services.AddScoped<global::Upload>();
 
 		// Validators not directly related to an endpoints request model
 		builder.Services.AddSingleton<IValidator<global::System.Int32>, global::Feature.NumberValidator>();
@@ -39,8 +37,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder post_Save_0 = app
 			.MapPost("/save", static (
 				[FromBody] global::System.String request,
-				[FromServices] global::Feature.Save endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::Feature.Save().Handle(request, ct))
 			.WithTags("Save")
 			.WithName("post_Save_f53e15d7ddd98071")
 			.DisableValidation()
@@ -54,8 +51,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder post_Upload_1 = app
 			.MapPost("/upload", static (
 				[FromBody] global::System.Byte[] request,
-				[FromServices] global::Upload endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::Upload().Handle(request, ct))
 			.WithTags("Upload")
 			.WithName("post_Upload_865e89de78d94c74")
 			.DisableValidation()

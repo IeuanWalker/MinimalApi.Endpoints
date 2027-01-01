@@ -93,7 +93,8 @@ public class RuntimeHandlerBenchmarks
 
 	public sealed record Request(int Value);
 
-	public sealed class NoResponseEndpoint(bool completeAsynchronously) : IEndpointWithoutResponse<Request>
+	// Optional defaults keep these cached-delegate fixtures on container activation in both revisions.
+	public sealed class NoResponseEndpoint(bool completeAsynchronously = false) : IEndpointWithoutResponse<Request>
 	{
 		public static void Configure(RouteHandlerBuilder builder) => builder.Post("/benchmark/no-response").RequestFromBody();
 
@@ -103,7 +104,7 @@ public class RuntimeHandlerBenchmarks
 		static async Task CompleteAsync() => await Task.Yield();
 	}
 
-	public sealed class ResponseEndpoint(bool completeAsynchronously) : IEndpoint<Request, int>
+	public sealed class ResponseEndpoint(bool completeAsynchronously = false) : IEndpoint<Request, int>
 	{
 		public static void Configure(RouteHandlerBuilder builder) => builder.Post("/benchmark/response").RequestFromBody();
 

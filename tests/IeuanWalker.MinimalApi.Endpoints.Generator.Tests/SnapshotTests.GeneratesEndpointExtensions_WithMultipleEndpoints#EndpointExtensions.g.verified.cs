@@ -20,9 +20,6 @@ public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
-		builder.Services.AddScoped<global::TestNamespace.GetUsersEndpoint>();
-		builder.Services.AddScoped<global::TestNamespace.CreateUserEndpoint>();
-		builder.Services.AddScoped<global::TestNamespace.DeleteUserEndpoint>();
 
 		return builder;
 	}
@@ -33,8 +30,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder get_Users_0 = app
 			.MapGet("/api/users", static (
 				global::TestNamespace.GetUsersRequest request,
-				[FromServices] global::TestNamespace.GetUsersEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.GetUsersEndpoint().Handle(request, ct))
 			.WithTags("Users")
 			.WithName("get_Users_4467917e333636ee");
 
@@ -44,8 +40,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder post_Users_1 = app
 			.MapPost("/api/users", static (
 				global::TestNamespace.CreateUserRequest request,
-				[FromServices] global::TestNamespace.CreateUserEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.CreateUserEndpoint().Handle(request, ct))
 			.WithTags("Users")
 			.WithName("post_Users_5ad9da7b167973c0");
 
@@ -55,8 +50,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder delete_Users_2 = app
 			.MapDelete("/api/users/{id}", static (
 				global::TestNamespace.DeleteUserRequest request,
-				[FromServices] global::TestNamespace.DeleteUserEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.DeleteUserEndpoint().Handle(request, ct))
 			.WithTags("Users")
 			.WithName("delete_Users_bc960a1c9e6190ad");
 

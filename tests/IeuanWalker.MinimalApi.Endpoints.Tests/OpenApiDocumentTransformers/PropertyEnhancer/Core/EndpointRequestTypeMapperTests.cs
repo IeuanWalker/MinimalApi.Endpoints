@@ -231,6 +231,7 @@ public class EndpointRequestTypeMapperTests
 			.AddSingleton<EndpointDataSource>(new SimpleEndpointDataSource([
 				Route("GET", (TestRequest request) => request.Name),
 				Route("GET", (AnotherRequest request) => request.Id),
+				Route("POST", ([FromKeyedServices("blue")] TestRequest service) => service.Name),
 				Route("PUT", ([Microsoft.AspNetCore.Mvc.FromServices] IServiceProvider services, AnotherRequest request) => request.Id)
 			]))
 			.BuildServiceProvider();
@@ -240,6 +241,7 @@ public class EndpointRequestTypeMapperTests
 			ApplicationServices = services,
 			DescriptionGroups = []
 		};
+		EndpointRequestTypeMapper.BuildEndpointToRequestTypeMapping(context)["POST"]["/items"].ShouldBe(typeof(void));
 		OpenApiOperation get = new() { Parameters = [new OpenApiParameter { Name = "Name" }] };
 		OpenApiOperation put = new() { Parameters = [new OpenApiParameter { Name = "Id" }] };
 		OpenApiDocument document = new()

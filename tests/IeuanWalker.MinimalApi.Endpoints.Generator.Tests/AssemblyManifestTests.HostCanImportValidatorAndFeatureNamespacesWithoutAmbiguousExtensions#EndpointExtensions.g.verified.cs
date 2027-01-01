@@ -23,7 +23,6 @@ public static class EndpointExtensions
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
 		builder.Services.AddSingleton<IValidator<global::Shared.Input>, global::Shared.InputValidator>();
-		builder.Services.AddScoped<global::Feature.Save>();
 
 		return builder;
 	}
@@ -34,8 +33,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder post_Save_0 = app
 			.MapPost("/save", static (
 				global::Shared.Input request,
-				[FromServices] global::Feature.Save endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::Feature.Save().Handle(request, ct))
 			.WithTags("Save")
 			.WithName("post_Save_f53e15d7ddd98071")
 			.DisableValidation()

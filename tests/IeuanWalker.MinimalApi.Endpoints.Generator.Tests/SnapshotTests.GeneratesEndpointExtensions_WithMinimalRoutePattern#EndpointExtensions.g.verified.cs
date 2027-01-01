@@ -20,7 +20,6 @@ public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
-		builder.Services.AddScoped<global::TestNamespace.RootEndpoint>();
 
 		return builder;
 	}
@@ -31,8 +30,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder get__0 = app
 			.MapGet("/", static (
 				global::TestNamespace.RootRequest request,
-				[FromServices] global::TestNamespace.RootEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.RootEndpoint().Handle(request, ct))
 			.WithName("get__d5231b4c7421c540");
 
 		global::TestNamespace.RootEndpoint.Configure(get__0);

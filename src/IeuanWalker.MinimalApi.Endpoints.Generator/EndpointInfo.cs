@@ -1,4 +1,5 @@
-﻿using IeuanWalker.MinimalApi.Endpoints.Generator.Helpers;
+using System.Collections.Immutable;
+using IeuanWalker.MinimalApi.Endpoints.Generator.Helpers;
 
 namespace IeuanWalker.MinimalApi.Endpoints.Generator;
 
@@ -97,5 +98,8 @@ public sealed class EndpointInfo : TypeInfo
 	public (RequestBindingTypeEnum requestType, string? name)? RequestBindingType { get; }
 	public string? ResponseType { get; }
 	public bool ResponseIsNullable { get; }
+
+	// Default means container activation. Empty means direct parameterless construction.
+	internal ImmutableArray<string> Dependencies { get; set; }
 	public bool DisableValidation { get; }
 }

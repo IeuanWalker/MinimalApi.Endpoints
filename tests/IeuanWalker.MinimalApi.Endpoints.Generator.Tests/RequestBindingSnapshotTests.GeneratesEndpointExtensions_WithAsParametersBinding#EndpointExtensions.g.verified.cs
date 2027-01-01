@@ -20,7 +20,6 @@ public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
-		builder.Services.AddScoped<global::TestNamespace.SearchUsersEndpoint>();
 
 		return builder;
 	}
@@ -31,8 +30,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder get_UsersSearch_0 = app
 			.MapGet("/api/users/search", static (
 				[AsParameters] global::TestNamespace.SearchUsersRequest request,
-				[FromServices] global::TestNamespace.SearchUsersEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.SearchUsersEndpoint().Handle(request, ct))
 			.WithTags("Users")
 			.WithName("get_UsersSearch_5d831703bc375686");
 

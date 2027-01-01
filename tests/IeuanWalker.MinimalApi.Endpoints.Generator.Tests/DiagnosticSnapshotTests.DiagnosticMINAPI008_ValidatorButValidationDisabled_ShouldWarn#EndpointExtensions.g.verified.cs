@@ -22,7 +22,6 @@ public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
-		builder.Services.AddScoped<global::TestNamespace.DisabledValidationEndpoint>();
 
 		// Validators not directly related to an endpoints request model
 		builder.Services.AddSingleton<IValidator<global::TestNamespace.CreateRequest>, global::TestNamespace.CreateRequestValidator>();
@@ -36,8 +35,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder post_Novalid_0 = app
 			.MapPost("/api/novalid", static (
 				global::TestNamespace.CreateRequest request,
-				[FromServices] global::TestNamespace.DisabledValidationEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.DisabledValidationEndpoint().Handle(request, ct))
 			.WithTags("Novalid")
 			.WithName("post_Novalid_cbdd019053081a5e");
 

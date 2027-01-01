@@ -20,7 +20,6 @@ public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
-		builder.Services.AddScoped<global::TestNamespace.SimpleEndpoint>();
 
 		return builder;
 	}
@@ -31,8 +30,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder get_Simple_0 = app
 			.MapGet("/api/simple/{id}", static (
 				global::TestNamespace.GetRequest request,
-				[FromServices] global::TestNamespace.SimpleEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.SimpleEndpoint().Handle(request, ct))
 			.WithTags("Simple")
 			.WithName("get_Simple_50f65d8d0a064d4d");
 

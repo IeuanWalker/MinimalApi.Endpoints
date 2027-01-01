@@ -54,7 +54,9 @@ sealed class TypeInfoSequenceComparer : IEqualityComparer<ImmutableArray<TypeInf
 
 		return (x, y) switch
 		{
-			(EndpointInfo a, EndpointInfo b) => RouteKey(a) == RouteKey(b) && HandlerKey(a) == HandlerKey(b),
+			(EndpointInfo a, EndpointInfo b) => RouteKey(a) == RouteKey(b) && HandlerKey(a) == HandlerKey(b) &&
+				a.Dependencies.IsDefault == b.Dependencies.IsDefault &&
+				(a.Dependencies.IsDefault || a.Dependencies.SequenceEqual(b.Dependencies)),
 			(EndpointGroupInfo a, EndpointGroupInfo b) => GroupKey(a) == GroupKey(b),
 			(ValidatorInfo a, ValidatorInfo b) => ValidatorKey(a) == ValidatorKey(b),
 			(InternalValidatorModelInfo, InternalValidatorModelInfo) => true,
@@ -115,6 +117,11 @@ sealed class TypeInfoSequenceComparer : IEqualityComparer<ImmutableArray<TypeInf
 				_ => 0
 			};
 			hash = unchecked(hash + (item.GetType(), item.TypeName, metadata).GetHashCode());
+			if (item is EndpointInfo info && !info.Dependencies.IsDefault)
+			{
+				foreach (string dependency in info.Dependencies)
+					hash = unchecked(hash * 31 + dependency.GetHashCode());
+			}
 			if (!_includeDiagnostics)
 			{
 				continue;

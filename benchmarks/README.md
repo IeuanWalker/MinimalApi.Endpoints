@@ -41,6 +41,63 @@ Each size uses one source file per endpoint, a unique request model and a matchi
 
 Parsing, reference loading and initial compilation construction happen in setup. Results measure generator work on prepared Roslyn compilations, excluding MSBuild, HTTP requests and OpenAPI document generation.
 
+## HTTP pipeline comparison
+
+[See the measured results for master and the PR](Comparison/Results.md) on .NET 10 and .NET 11.
+
+[Source generator](Comparison/GeneratedApi) uses this checkout's library and analyzer. [Standard](Comparison/StandardApi) maps inline Minimal API handlers without referencing the endpoint library. Both apps compile the same [workload](Comparison/Workload.cs) under distinct namespaces to keep the linked types unambiguous.
+
+| Scenario | What runs |
+| --- | --- |
+| Plain text | GET without any application services |
+| 1 scoped service | GET with a single scoped value |
+| 3 mixed services | GET with one scoped, one singleton and one transient argument |
+| 5 mixed services | GET with the same three services plus a second scoped and a second transient argument. The scoped instance is reused. |
+| Keyed singleton | GET with a string key and `[FromKeyedServices]` |
+| Route + query | GET with `[AsParameters]`, an integer route segment and a query value |
+| JSON + scoped service | POST with JSON binding, a scoped calculator and a JSON response |
+| Async + scoped service | GET with a scoped service and one `Task.Yield()` to exercise a continuation |
+| Validation, valid / rejected | POST with the same FluentValidation rule. The generated app uses the library filter and the standard app registers a filter explicitly. Success returns HTTP 200 and failure returns HTTP 400 with a validation problem. |
+
+### Paired HTTP comparison
+
+Build both checkouts with the same SDK and the PR's `benchmarks/` directory, as in the [HTTP workflow](../.github/workflows/http-benchmarks.yml). Use a separate checkout for master, here named `../master`. Run from the PR root. Repeat with `net10.0` after the first comparison finishes.
+
+```powershell
+$f = 'net11.0'
+$out = "BenchmarkDotNet.Artifacts/paired-$f"
+foreach ($r in '../master', '.') {
+    dotnet build "$r/benchmarks/EndpointBenchmarks.csproj" -c Release -f $f
+    if ($LASTEXITCODE) { throw "Build failed for $r" }
+}
+./benchmarks/Run-HttpBenchmarks.ps1 -BasePath ../master -PullRequestPath . -Framework $f -OutputPath $out
+./benchmarks/Compare-HttpBenchmarks.ps1 -BasePath "$out/base" -PullRequestPath "$out/pr" -Framework $f -BaseRevision (git -C ../master rev-parse HEAD) -HeadRevision (git rev-parse HEAD) -OutputPath "$out/comparison.md"
+```
+
+The paired runner reuses the HTTP fixtures from BenchmarkDotNet. It controls request order and timing directly so both apps can be measured back to back.
+
+- Each revision runs in four fresh processes. Master runs first for launches 1 and 4. The PR runs first for launches 2 and 3. Even launches also reverse the HTTP scenario order.
+- Each process primes GET for five seconds and JSON POST for three seconds. Each scenario then runs four warm-up pairs and eight measured pairs. Each pair measures both implementations in alternating order. Batches run for at least 125 ms, checking elapsed time every 64 operations.
+- The runner records elapsed time and process-wide managed allocations per batch. Dividing by completed operations gives time and bytes per request. Each launch contributes its median, and the tables report the median of those four values. Background allocations can affect small byte differences.
+- For generator vs Standard, compute the percentage difference within each pair before taking medians. For comparisons across revisions, compare corresponding launch medians. The report shows the minimum and maximum of the four launch differences. A range spanning zero means the direction was inconclusive. A range on one side of zero alone does not establish statistical significance. Check the unchanged Standard control for drift.
+
+Setup verifies status, media type and the expected response body or validation error. Timed HTTP calls check status and include HttpClient, TestServer, routing, binding, DI, filters, response buffering and disposal. Startup, Kestrel, sockets, TLS, external I/O and concurrent traffic are excluded.
+
+Two additional measurements use the one-scoped-service GET to help locate overhead.
+
+- **Activation model** creates a DI scope, resolves the service or registered endpoint, and calls the handler or equivalent standard operation. It models the constructor strategy based on endpoint registration. It bypasses ASP.NET Core binding and response writing.
+- **Request delegate** invokes the mapped route's actual `RequestDelegate` with a fresh scope, `DefaultHttpContext` and memory stream. This includes binding and response writing and bypasses route matching, TestServer and HttpClient.
+
+### HTTP automation
+
+[HTTP benchmarks](../.github/workflows/http-benchmarks.yml) compares both revisions for PRs targeting master and manual branch runs. Each framework records a job summary and raw samples. The first two percentages compare each PR implementation with its own master median. The last compares Standard on the PR with the source generator on the PR. Each percentage uses the second value as its baseline. Use the paired timing ranges to interpret them. The workflow exports numeric summaries for the default-branch comment publisher.
+
+A separate throughput check runs outside PRs on manual dispatch, nightly, on master pushes and tags. It uses 100 and 1,000 concurrent TestServer workers for each HTTP scenario. After warming each app it reports the median of four one-second runs in alternating order. These are in-memory requests per second. Worker count describes requested concurrency and does not guarantee simultaneous execution.
+
+```powershell
+dotnet run -c Release -f net11.0 --project benchmarks -- --concurrent load.md
+```
+
 ## Handler delegates
 
 The runtime benchmarks compare an async wrapper, direct task forwarding and the handler generated by the source generator in the current checkout. They invoke cached delegates using endpoint instances, a request and a cancellation token, with and without a response. The generated handler is obtained from mapped endpoint metadata during setup. Each case measures synchronously completed tasks and tasks whose handlers use `Task.Yield()`.

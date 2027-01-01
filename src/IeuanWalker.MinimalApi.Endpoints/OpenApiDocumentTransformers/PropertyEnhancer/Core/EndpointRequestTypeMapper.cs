@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OpenApi;
 
 namespace IeuanWalker.MinimalApi.Endpoints.OpenApiDocumentTransformers.PropertyEnhancer.Core;
@@ -126,7 +127,8 @@ static class EndpointRequestTypeMapper
 		{
 			Type type = parameter.ParameterType;
 			if (!type.IsPrimitive && type != typeof(string) && type != typeof(CancellationToken) &&
-				type != typeof(HttpContext) && !parameter.IsDefined(typeof(IFromServiceMetadata), false))
+				type != typeof(HttpContext) && !parameter.IsDefined(typeof(IFromServiceMetadata), false) &&
+				!parameter.IsDefined(typeof(FromKeyedServicesAttribute), false))
 			{
 				return type;
 			}

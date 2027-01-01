@@ -22,9 +22,7 @@ public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
-		builder.Services.AddScoped<global::Bookings.ListBookings>();
 		builder.Services.AddSingleton<IValidator<global::Contracts.Request>, global::Contracts.RequestValidator>();
-		builder.Services.AddScoped<global::Bookings.Create>();
 
 		return builder;
 	}
@@ -39,8 +37,7 @@ public static class EndpointExtensions
 		// GET: /list
 		RouteHandlerBuilder get_List_0 = app
 			.MapGet("/list", static (
-				[FromServices] global::Bookings.ListBookings endpoint,
-				CancellationToken ct) => endpoint.Handle(ct))
+				CancellationToken ct) => new global::Bookings.ListBookings().Handle(ct))
 			.WithTags("List")
 			.WithName("get_List_df592974e6ef6df5");
 
@@ -56,8 +53,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder post_BookingsCreate_1 = group_bookingGroup_1
 			.MapPost("/create", static (
 				[FromBody] global::Contracts.Request request,
-				[FromServices] global::Bookings.Create endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::Bookings.Create().Handle(request, ct))
 			.WithTags("Bookings")
 			.WithName("post_BookingsCreate_c04bea4e7a2d0d4a")
 			.DisableValidation()

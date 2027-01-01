@@ -18,6 +18,12 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<ProjectReference Include="Comparison/StandardApi/StandardApi.csproj" />
+		<ProjectReference Include="Comparison/GeneratedApi/GeneratedApi.csproj" />
+		<Compile Remove="Comparison/**/*.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<Analyzer Include="../src/IeuanWalker.MinimalApi.Endpoints.Generator/bin/$(Configuration)/netstandard2.0/IeuanWalker.MinimalApi.Endpoints.Generator.dll" />
 	</ItemGroup>
 </Project>

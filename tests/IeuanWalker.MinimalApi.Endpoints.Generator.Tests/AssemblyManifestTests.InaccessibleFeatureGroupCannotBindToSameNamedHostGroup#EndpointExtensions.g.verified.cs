@@ -20,7 +20,6 @@ public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
-		builder.Services.AddScoped<global::Contracts.ListBookings>();
 
 		return builder;
 	}
@@ -36,8 +35,7 @@ public static class EndpointExtensions
 		// GET: /public/list
 		RouteHandlerBuilder get_PublicList_0 = group_bookingGroup_0
 			.MapGet("/list", static (
-				[FromServices] global::Contracts.ListBookings endpoint,
-				CancellationToken ct) => endpoint.Handle(ct))
+				CancellationToken ct) => new global::Contracts.ListBookings().Handle(ct))
 			.WithTags("Public")
 			.WithName("get_PublicList_12e811c244538e43");
 
