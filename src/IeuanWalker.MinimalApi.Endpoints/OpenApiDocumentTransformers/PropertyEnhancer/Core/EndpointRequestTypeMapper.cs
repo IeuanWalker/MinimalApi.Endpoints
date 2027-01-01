@@ -15,7 +15,7 @@ static class EndpointRequestTypeMapper
 
 	// API Explorer has already selected the correct handler for this verb and API version.
 	// Metadata is shared with the document transformers and isn't serialized into the contract.
-	public static Task CaptureRequestType(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
+	public static Task CaptureRequestType(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken _)
 	{
 		if (operation.Parameters is { Count: > 0 } &&
 			context.Description.ActionDescriptor?.EndpointMetadata?.OfType<MethodInfo>().FirstOrDefault() is { } handler)

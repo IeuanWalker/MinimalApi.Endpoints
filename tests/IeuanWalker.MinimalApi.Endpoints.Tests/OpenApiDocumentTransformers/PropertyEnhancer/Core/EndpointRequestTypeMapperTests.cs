@@ -250,7 +250,7 @@ public class EndpointRequestTypeMapperTests
 			}
 		};
 
-		var groups = EndpointRequestTypeMapper.GetParameterGroups(document, context).ToList();
+		List<(IList<IOpenApiParameter> Parameters, Type? RequestType)> groups = EndpointRequestTypeMapper.GetParameterGroups(document, context).ToList();
 
 		groups.Single(g => g.Parameters == get.Parameters).RequestType.ShouldBeNull();
 		groups.Single(g => g.Parameters == put.Parameters).RequestType.ShouldBe(typeof(AnotherRequest));
