@@ -20,25 +20,64 @@ $cases = [ordered]@{
 	AsyncScoped = 'GET async + scoped service'
 	ValidationPass = 'POST validation, valid'
 	ValidationFail = 'POST validation, rejected'
+	Activation = 'Scoped activation model'
+	RequestDelegate = 'Scoped request delegate'
+}
+
+function Get-Median([double[]] $Values) {
+	$sorted = @($Values | Sort-Object)
+	$mid = $sorted.Count -shr 1
+	if ($sorted.Count % 2) { return $sorted[$mid] }
+	return ($sorted[$mid - 1] + $sorted[$mid]) / 2
 }
 
 function Read-HttpResults([string] $Path) {
-	$files = @(Get-ChildItem -LiteralPath $Path -Filter '*HttpPipelineBenchmarks-report-full-compressed.json')
-	if ($files.Count -ne 1) { throw "Expected one HTTP report in $Path." }
-	$report = Get-Content -LiteralPath $files[0].FullName -Raw | ConvertFrom-Json
+	$files = @(Get-ChildItem -LiteralPath $Path -Filter 'launch-*.json')
+	if ($files.Count -ne 4) { throw "Expected four launches in $Path." }
 	$results = @{}
-	foreach ($benchmark in $report.Benchmarks) {
-		$key = "$($benchmark.Parameters)/$($benchmark.Method)"
-		if ($results.ContainsKey($key) -or $benchmark.Statistics.Mean -le 0 -or
-			$null -eq $benchmark.Memory.BytesAllocatedPerOperation) {
-			throw "Duplicate or failed measurement for $key in $Path."
+	foreach ($launch in 1..4) {
+		$file = Join-Path $Path "launch-$launch.json"
+		$report = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
+		if ($report.Launch -ne $launch -or $report.Warmups -ne 4 -or $report.Pairs -ne 8 -or
+			$report.MinimumMs -ne 125 -or $report.Runtime -notlike "$($Framework.Substring(3)).*" -or
+			$report.Samples.Count -ne 16 * $cases.Count) {
+			throw "Incomplete or unexpected launch in $file."
 		}
-		$results.Add($key, $benchmark)
-	}
-	if ($results.Count -ne 2 * $cases.Count) { throw "Incomplete or unexpected HTTP report in $Path." }
-	foreach ($case in $cases.Keys) {
-		foreach ($method in 'SourceGenerator', 'Standard') {
-			if (!$results.ContainsKey("Case=$case/$method")) { throw "Missing $case/$method in $Path." }
+		if ($launch -eq 1) { $results.Runtime = $report.Runtime }
+		if ($results.Runtime -ne $report.Runtime) { throw "Mixed runtimes in $Path." }
+		$index = @{}
+		foreach ($sample in $report.Samples) {
+			$key = "$($sample.Case)/$($sample.Pair)/$($sample.Method)"
+			if ($index.ContainsKey($key) -or $sample.ElapsedMs -lt 125 -or $sample.Operations -le 0 -or
+				$sample.Bytes -le 0 -or $sample.First -isnot [bool]) {
+				throw "Invalid or duplicate measurement $key in $file."
+			}
+			$index.Add($key, $sample)
+		}
+		foreach ($case in $cases.Keys) {
+			$paired = foreach ($pair in 0..7) {
+				$gen = $index["$case/$pair/SourceGenerator"]
+				$std = $index["$case/$pair/Standard"]
+				if (!$gen -or !$std -or $gen.First -eq $std.First -or $std.First -ne (($launch + $pair) % 2 -eq 0)) {
+					throw "Missing or unbalanced pair $case/$pair in $file."
+				}
+				$g = 1000 * $gen.ElapsedMs / $gen.Operations
+				$s = 1000 * $std.ElapsedMs / $std.Operations
+				[pscustomobject]@{
+					GeneratorTime = $g
+					StandardTime = $s
+					GeneratorBytes = $gen.Bytes / $gen.Operations
+					StandardBytes = $std.Bytes / $std.Operations
+					Delta = 100 * ($g / $s - 1)
+				}
+			}
+			$results[$case] += @([pscustomobject]@{
+				GeneratorTime = Get-Median $paired.GeneratorTime
+				StandardTime = Get-Median $paired.StandardTime
+				GeneratorBytes = Get-Median $paired.GeneratorBytes
+				StandardBytes = Get-Median $paired.StandardBytes
+				Delta = Get-Median $paired.Delta
+			})
 		}
 	}
 	return $results
@@ -46,48 +85,65 @@ function Read-HttpResults([string] $Path) {
 
 $base = Read-HttpResults $BasePath
 $head = Read-HttpResults $PullRequestPath
+if ($base.Runtime -ne $head.Runtime) { throw 'Runtimes must match.' }
 $culture = [Globalization.CultureInfo]::InvariantCulture
 
-function Format-HttpTable([string] $Metric) {
-	"| Scenario | Master Source generator | Master Standard | PR Source generator | PR Standard | Generator vs master | Generator vs PR standard |"
-	'|---|---:|---:|---:|---:|---:|---:|'
+function Format-Comparison([string] $Metric) {
+	'| Scenario | Master Source generator | Master Standard | PR Source generator | PR Standard |'
+	'|---|---:|---:|---:|---:|'
 	foreach ($case in $cases.Keys) {
-		$values = foreach ($revision in $base, $head) {
-			foreach ($method in 'SourceGenerator', 'Standard') {
-				$measurement = $revision["Case=$case/$method"]
-				if ($Metric -eq 'Time') { $measurement.Statistics.Mean / 1000 }
-				else { $measurement.Memory.BytesAllocatedPerOperation }
+		$format = if ($Metric -eq 'Time') { 'F3' } else { 'N0' }
+		$cells = foreach ($revision in $base, $head) {
+			foreach ($method in 'Generator', 'Standard') {
+				$property = "$method$Metric"
+				(Get-Median $revision[$case].$property).ToString($format, $culture)
 			}
 		}
-		if ($Metric -eq 'Time') {
-			$change = (($values[2] / $values[0] - 1) * 100).ToString('+0.0;-0.0;0.0', $culture) + '%'
-			$delta = (($values[2] / $values[3] - 1) * 100).ToString('+0.0;-0.0;0.0', $culture) + '%'
-			$cells = $values | ForEach-Object { $_.ToString('F2', $culture) }
-		}
-		else {
-			$change = ($values[2] - $values[0]).ToString('+0;-0;0', $culture) + ' B'
-			$delta = ($values[2] - $values[3]).ToString('+0;-0;0', $culture) + ' B'
-			$cells = $values | ForEach-Object { $_.ToString('N0', $culture) }
-		}
-		"| $($cases[$case]) | $($cells -join ' | ') | $change | $delta |"
+		"| $($cases[$case]) | $($cells -join ' | ') |"
 	}
+}
+
+function Format-Percent([double] $Value) {
+	$Value.ToString('+0.0;-0.0;0.0', $culture) + '%'
+}
+
+function Format-Spread([double[]] $Values) {
+	$range = $Values | Measure-Object -Minimum -Maximum
+	$flag = if ($range.Minimum -le 0 -and $range.Maximum -ge 0) { ' mixed' } else { '' }
+	"$(Format-Percent (Get-Median $Values)) ($(Format-Percent $range.Minimum) to $(Format-Percent $range.Maximum))$flag"
 }
 
 $summary = @(
 	"## HTTP comparison ($Framework)"
 	''
-	"Master $BaseRevision · PR $HeadRevision"
+	"Master $BaseRevision / PR $HeadRevision on .NET $($base.Runtime)"
 	''
-	'Standard uses inline Minimal APIs. The last two columns compare the PR source generator with the master source generator and the PR standard implementation, respectively. Positive values indicate more time or allocation.'
+	'Standard uses inline Minimal APIs. Each value is the median of four process medians. The final two rows isolate the scoped service case.'
 	''
-	'### Mean time (µs/request)'
+	'### Time (µs/request)'
 	''
-	Format-HttpTable 'Time'
+	Format-Comparison 'Time'
 	''
 	'### Managed allocations (bytes/request)'
 	''
-	Format-HttpTable 'Memory'
+	Format-Comparison 'Bytes'
 	''
-	'Sequential in-process TestServer requests include client overhead. Timing varies with runner load. See the full reports for uncertainty and individual measurements.'
+	'### Timing variation'
+	''
+	'Generator vs Standard uses paired batches. Each cell shows the median and range of four launch differences. Mixed means the range includes zero. Positive means slower. The unchanged Standard control helps identify drift between revisions.'
+	''
+	'| Scenario | Master generator vs Standard | PR generator vs Standard | PR vs master generator | PR vs master Standard |'
+	'|---|---:|---:|---:|---:|'
+	foreach ($case in $cases.Keys) {
+		$changes = foreach ($property in 'GeneratorTime','StandardTime') {
+			$deltas = foreach ($i in 0..3) {
+				100 * ($head[$case][$i].$property / $base[$case][$i].$property - 1)
+			}
+			Format-Spread $deltas
+		}
+		"| $($cases[$case]) | $(Format-Spread $base[$case].Delta) | $(Format-Spread $head[$case].Delta) | $($changes -join ' | ') |"
+	}
+	''
+	'Ranges are descriptive, not confidence intervals. TestServer includes client overhead. Process-wide allocation counts include background work.'
 )
 $summary | Set-Content -LiteralPath $OutputPath -Encoding utf8

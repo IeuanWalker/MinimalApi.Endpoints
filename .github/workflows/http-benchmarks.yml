@@ -56,6 +56,10 @@ jobs:
           if (Test-Path base/benchmarks) { Remove-Item -Recurse -Force base/benchmarks }
           Copy-Item -Recurse pr/benchmarks base/benchmarks
 
+      - name: Test HTTP report calculations
+        shell: pwsh
+        run: ./pr/benchmarks/Test-HttpComparison.ps1
+
       - name: Build both revisions
         shell: pwsh
         run: |
@@ -64,23 +68,15 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Build failed for $revision" }
           }
 
-      - name: Measure HTTP requests sequentially
+      - name: Alternate revisions and run four processes each
         shell: pwsh
         run: |
-          foreach ($revision in @('base', 'pr')) {
-            $artifacts = Join-Path $env:GITHUB_WORKSPACE "http-results/$revision"
-            Push-Location $revision
-            try {
-              dotnet run -c Release -f ${{ matrix.framework }} --no-build --project benchmarks -- --filter '*HttpPipelineBenchmarks*' --job Short --inProcess --warmupCount 8 --iterationCount 12 --invocationCount 8192 --exporters json --artifacts $artifacts
-              if ($LASTEXITCODE -ne 0) { throw "HTTP benchmarks failed for $revision" }
-            }
-            finally { Pop-Location }
-          }
+          & ./pr/benchmarks/Run-HttpBenchmarks.ps1 -BasePath base -PullRequestPath pr -Framework ${{ matrix.framework }} -OutputPath http-results
 
       - name: Compare source generator and standard Minimal APIs
         shell: pwsh
         run: |
-          & ./pr/benchmarks/Compare-HttpBenchmarks.ps1 -BasePath http-results/base/results -PullRequestPath http-results/pr/results -Framework ${{ matrix.framework }} -BaseRevision (git -C base rev-parse HEAD) -HeadRevision (git -C pr rev-parse HEAD) -OutputPath http-results/comparison.md
+          & ./pr/benchmarks/Compare-HttpBenchmarks.ps1 -BasePath http-results/base -PullRequestPath http-results/pr -Framework ${{ matrix.framework }} -BaseRevision (git -C base rev-parse HEAD) -HeadRevision (git -C pr rev-parse HEAD) -OutputPath http-results/comparison.md
           Get-Content http-results/comparison.md -Raw | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
       - name: Upload HTTP reports

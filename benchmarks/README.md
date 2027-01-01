@@ -38,25 +38,42 @@ These results isolate delegate and task overhead. They don't include routing, de
 | Async + scoped service | GET with a scoped service and one `Task.Yield()` to exercise a continuation |
 | Validation, valid / rejected | POST with the same FluentValidation rule. The generated app uses the library filter and the standard app registers a filter explicitly. Success returns HTTP 200 and failure returns HTTP 400 with a validation problem. |
 
-Run from the repository root for each checkout and framework. Give each run a different artifact directory.
+### Paired HTTP comparison
+
+Build both checkouts with the same SDK and the PR's `benchmarks/` directory, as in the [HTTP workflow](../.github/workflows/http-benchmarks.yml). Use a separate checkout for master, here named `../master`. Run from the PR root. Repeat with `net10.0` after the first comparison finishes.
 
 ```powershell
-dotnet run -c Release -f net11.0 --project benchmarks -- --filter '*HttpPipelineBenchmarks*' --job Short --inProcess --warmupCount 8 --iterationCount 12 --invocationCount 8192 --exporters json --artifacts BenchmarkDotNet.Artifacts/pr-net11
+$f = 'net11.0'
+$out = "BenchmarkDotNet.Artifacts/paired-$f"
+foreach ($r in '../master', '.') {
+    dotnet build "$r/benchmarks/EndpointBenchmarks.csproj" -c Release -f $f
+    if ($LASTEXITCODE) { throw "Build failed for $r" }
+}
+./benchmarks/Run-HttpBenchmarks.ps1 -BasePath ../master -PullRequestPath . -Framework $f -OutputPath $out
+./benchmarks/Compare-HttpBenchmarks.ps1 -BasePath "$out/base" -PullRequestPath "$out/pr" -Framework $f -BaseRevision (git -C ../master rev-parse HEAD) -HeadRevision (git rev-parse HEAD) -OutputPath "$out/comparison.md"
 ```
 
-Repeat with `net10.0`. For a revision comparison, use the PR's benchmark directory on both revisions. Build both before timing, then run sequentially on the same machine. To generate the same summary as CI, point the script at the two JSON report directories.
+The paired runner reuses the HTTP fixtures from BenchmarkDotNet. It controls request order and timing directly so both apps can be measured back to back.
 
-```powershell
-./benchmarks/Compare-HttpBenchmarks.ps1 -BasePath BenchmarkDotNet.Artifacts/master-net11/results -PullRequestPath BenchmarkDotNet.Artifacts/pr-net11/results -Framework net11.0 -BaseRevision master -HeadRevision PR -OutputPath comparison.md
-```
+- Each revision runs in four fresh processes. Master runs first for launches 1 and 4. The PR runs first for launches 2 and 3. Even launches also reverse the HTTP scenario order.
+- Each process primes GET for five seconds and JSON POST for three seconds. Each scenario then runs four warm-up pairs and eight measured pairs. Each pair measures both implementations in alternating order. Batches run for at least 125 ms, checking elapsed time every 64 operations.
+- The runner records elapsed time and process-wide managed allocations per batch. Dividing by completed operations gives time and bytes per request. Each launch contributes its median, and the tables report the median of those four values. Background allocations can affect small byte differences.
+- For generator vs Standard, compute the percentage difference within each pair before taking medians. For comparisons across revisions, compare corresponding launch medians. The report shows the minimum and maximum of the four launch differences. A range spanning zero means the direction was inconclusive. A range on one side of zero alone does not establish statistical significance. Check the unchanged Standard control for drift.
 
-Setup verifies status, media type and the expected response body or validation error for each app. Each measured call checks status and includes HttpClient, ASP.NET Core TestServer, routing, any applicable binding, DI and filters, response buffering and disposal. Startup, Kestrel, sockets, TLS and external I/O are excluded. Timings include scheduling overhead and can vary between runs. Managed allocations include the client and server. The async case models a continuation without database or network latency.
+Setup verifies status, media type and the expected response body or validation error. Timed HTTP calls check status and include HttpClient, TestServer, routing, binding, DI, filters, response buffering and disposal. Startup, Kestrel, sockets, TLS, external I/O and concurrent traffic are excluded.
+
+Two additional measurements use the one-scoped-service GET to help locate overhead.
+
+- **Activation model** creates a DI scope, resolves the service or registered endpoint, and calls the handler or equivalent standard operation. It models the constructor strategy based on endpoint registration. It bypasses ASP.NET Core binding and response writing.
+- **Request delegate** invokes the mapped route's actual `RequestDelegate` with a fresh scope, `DefaultHttpContext` and memory stream. This includes binding and response writing and bypasses route matching, TestServer and HttpClient.
+
+The BenchmarkDotNet command at the top still supports quick fixture checks. Its standalone results use a different measurement method. Use the paired runner for comparisons.
 
 ## Pull requests
 
-Two independent workflows run on PRs targeting master, with separate .NET 10 and .NET 11 jobs. Both compare the base and PR head using the PR harness on the same runner per framework. They can also be dispatched manually to compare a selected branch against master.
+Two independent workflows run on PRs targeting master with separate .NET 10 and .NET 11 jobs. Both use the PR harness on the same runner for each revision within a framework. Manual dispatch compares the selected branch against master.
 
-- [HTTP benchmarks](../.github/workflows/http-benchmarks.yml) measures source generator and standard Minimal APIs on both revisions. The Actions job summary shows four measurements per scenario for mean time and allocations. It also compares the PR generator with the master generator and the PR standard implementation. Positive deltas indicate higher cost. The workflow fails on missing, duplicate or failed cases.
-- [PR benchmarks](../.github/workflows/pr-benchmarks.yml) runs the Roslyn and cached delegate benchmarks. The delegate fixtures use optional constructor arguments to keep endpoint activation in DI on both revisions. The HTTP workflow measures the change to direct construction.
+- [HTTP benchmarks](../.github/workflows/http-benchmarks.yml) runs the paired comparison, checks report calculations with [synthetic samples](Test-HttpComparison.ps1) and rejects incomplete, duplicate or unbalanced measurements.
+- [PR benchmarks](../.github/workflows/pr-benchmarks.yml) runs the Roslyn and cached delegate benchmarks with BenchmarkDotNet 0.15.8 in-process. The delegate fixtures use optional constructor arguments to retain DI activation on both revisions.
 
-Each workflow uploads the raw reports and Markdown comparison. Timing thresholds do not gate the build. Both use BenchmarkDotNet 0.15.8 in-process because its out-of-process toolchain does not recognise .NET 11. Shared process state, runner load and execution order can affect results. If the PR harness cannot compile against the base revision, the comparison fails.
+Both workflows upload raw results and a Markdown summary. Timing thresholds do not gate the build. Both revisions must compile with the same fixtures.

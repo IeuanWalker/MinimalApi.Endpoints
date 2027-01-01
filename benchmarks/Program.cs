@@ -8,7 +8,13 @@ namespace MinimalApi.Endpoints.Benchmarks;
 
 static class Program
 {
-	public static void Main(string[] args) => BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
+	public static async Task Main(string[] args)
+	{
+		if (args is ["--paired", var path, var launch])
+			await PairedRunner.Run(path, int.Parse(launch));
+		else
+			BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
+	}
 }
 
 [MemoryDiagnoser]
