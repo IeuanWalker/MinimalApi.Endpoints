@@ -15,8 +15,8 @@ function table(rows, metric) {
   const lines = [
     metric === 'Time' ? '#### Time (µs/request)' : '#### Managed allocations (bytes/request)',
     '',
-    '| Scenario | Source generator (master) | Standard Minimal (master) | Source generator (PR) | Standard Minimal (PR) | Source generator PR vs Master % difference | Source generator PR vs Standard Minimal PR % difference |',
-    '|---|---:|---:|---:|---:|---:|---:|'
+    '| Scenario | Source generator (master) | Standard Minimal (master) | Source generator (PR) | Standard Minimal (PR) | Source generator PR vs master | Standard PR vs master | Standard PR vs Source generator PR |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|'
   ];
   // Build Markdown from trusted labels and numeric values only. Never post artifact text.
   for (const [key, label] of Object.entries(labels)) {
@@ -25,13 +25,14 @@ function table(rows, metric) {
     if (!Array.isArray(values) || values.length !== 4 || typeof row.Mixed !== 'boolean' ||
         !values.every(v => Number.isFinite(v) && v > 0 && v < 1e12)) throw Error('Invalid measurement for ' + key);
     const cells = values.map(n => n.toFixed(digits));
-    const delta = i => {
-      if (+cells[i] === 0) return 'n/a';
-      const percent = (100 * (cells[2] / cells[i] - 1)).toFixed(1);
+    const delta = (current, baseline) => {
+      if (+cells[baseline] === 0) return 'n/a';
+      const percent = (100 * (cells[current] / cells[baseline] - 1)).toFixed(1);
+      if (+percent === 0) return '0.0%';
       return (+percent > 0 ? '+' : '') + percent + '%';
     };
     const mixed = metric === 'Time' && row.Mixed ? ' (mixed)' : '';
-    lines.push('| ' + [label, ...cells, delta(0), delta(3) + mixed].join(' | ') + ' |');
+    lines.push('| ' + [label, ...cells, delta(2, 0), delta(3, 1), delta(3, 2) + mixed].join(' | ') + ' |');
   }
   return lines.join('\n');
 }
@@ -60,7 +61,7 @@ async function publish({github, context, reports}) {
   const body = [
     marker + id + ' -->', '## Benchmark results', '### Source generator vs standard Minimal APIs',
     'Commit `' + run.head_sha.slice(0, 7) + '` · [Run and raw reports](' + run.html_url + ')',
-    'Percentages compare displayed medians. Positive means slower or more memory. Mixed means the paired time range spans zero.',
+    'Percentages compare displayed medians. Positive means the first implementation in the heading took longer or allocated more. Mixed means the paired time range spans zero.',
     'The last two rows isolate the scoped case. See the run summary for timing ranges.',
     ...[10, 11].flatMap(version => {
       const rows = reports(version);

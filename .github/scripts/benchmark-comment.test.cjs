@@ -4,7 +4,7 @@ const {publish, table} = require('./benchmark-comment.cjs');
 
 const rows = ['PlainText','Scoped','ThreeServices','FiveServices','Keyed','RouteQuery','JsonPost',
   'AsyncScoped','ValidationPass','ValidationFail','Activation','RequestDelegate'].map(Case =>
-  ({Case, Time: [10,8,9,8], Bytes: [500,400,400,400], Mixed:true}));
+  ({Case, Time: [10,10,9,8], Bytes: [500,400,400,400], Mixed:true}));
 
 function fixture() {
   const calls = [];
@@ -26,10 +26,11 @@ function fixture() {
   return {calls,run,args,previous};
 }
 
-test('six measurements plus row label, with distinct percentage baselines', () => {
+test('seven measurements plus row label, with distinct percentage baselines', () => {
   const text = table(rows,'Time');
-  assert.match(text,/10.000 \| 8.000 \| 9.000 \| 8.000 \| -10.0% \| \+12.5% \(mixed\)/);
-  assert.match(table(rows,'Bytes'),/-20.0% \| 0.0%/);
+  assert.ok(text.includes('Source generator PR vs master | Standard PR vs master | Standard PR vs Source generator PR'));
+  assert.match(text,/10.000 \| 10.000 \| 9.000 \| 8.000 \| -10.0% \| -20.0% \| -11.1% \(mixed\)/);
+  assert.match(table(rows,'Bytes'),/-20.0% \| 0.0% \| 0.0%/);
   assert.throws(() => table(rows.slice(1),'Time'));
   assert.throws(() => table([{...rows[0],Time:['@user',2,3,4]},...rows.slice(1)],'Time'));
 });
