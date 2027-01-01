@@ -3,10 +3,37 @@
 Run from the repository root. Use the same SDK, target framework and machine for comparisons.
 
 ```powershell
-dotnet run -c Release -f net11.0 --project benchmarks -- --filter '*' --inProcess
+dotnet run -c Release -f net11.0 --project benchmarks -- --filter '*'
 ```
 
 Replace `net11.0` with `net10.0` to compare frameworks. Add `--job Dry` for a quick smoke test. The dry job is unsuitable for performance comparisons.
+
+## Generator scenarios
+
+[Scenario benchmarks](ScenarioBenchmarks.cs) add unchanged and unrelated edits, endpoint and validator addition/removal, constructor and keyed DI edits, route groups, duplicate routes and validators, missing verbs, and one or eight imported feature libraries. The single-feature scenario shares [source fixtures](ManifestSources.cs) with the assembly manifest tests. Metadata emission and output checks happen outside the timed operation. Duplicate routes exercise generation with repeated paths. The missing verb and duplicate validator cases check diagnostics.
+
+## Application startup
+
+[Startup benchmarks](StartupBenchmarks.cs) compile the generated host in setup. Each iteration measures a fresh registration, mapping, host start, first TestServer request, optional-constructor or disposable endpoint request, or OpenAPI document request. First requests include the client and JSON response check. Host startup includes registration and mapping. None of these measure process launch or network latency.
+
+The small host has ten endpoints and ten validators. The shared case imports an additional endpoint and validator from a compiled library. Full runs also measure a 1,000-endpoint host. The library supports one automatic validator per request model, so the scale cases use distinct models.
+
+## CI profiles
+
+[PR benchmarks](../.github/workflows/pr-benchmarks.yml) builds both revisions with the same PR fixtures, pins SDK 11.0.101 in the CI checkouts, disables parallel builds, shuts down build servers and records machine details. BenchmarkDotNet 0.16.0-preview.2 runs each case in separate processes on .NET 10 and 11. The preview dependency is limited to benchmark tooling. The reports include runtime and GC details.
+
+| Mode | Launches | Warm-ups | Iterations | Target duration | Generator sizes |
+|---|---:|---:|---:|---:|---|
+| PR | 2 | 3 | 6 | 150 ms | 10, 100 |
+| Full | 5 | 10 | 20 | 500 ms | 10, 100, 500, 1,000 |
+
+Each framework runs three parallel jobs. Generator covers generation and incremental scenarios (22 PR cases), Startup covers registration and host lifecycle (14), and Runtime covers cached delegates (12). Each job measures both revisions sequentially on one runner when comparing commits. Reports and artifacts are separate per framework and suite.
+
+The 1,000-endpoint group edit runs in both modes. Startup benchmarks use fresh hosts and one invocation per iteration, so durations can be shorter than the target. Set `BENCHMARK_FULL=true` to include the extra sizes locally. Run `--job Dry` for a functional check.
+
+Full jobs run nightly, on master pushes and tags, and by manual dispatch. Manual runs on a branch compare against master. Single-revision jobs report the selected commit only. The workflow validates all reports, publishes a job summary and uploads raw measurements. Hosted-runner timings are indicative. No timing threshold blocks a PR.
+
+The [comment workflow](../.github/workflows/benchmark-comment.yml) runs from the default branch after a successful PR benchmarks or HTTP benchmarks run. The first completed workflow posts its results. The other adds its tables to the same comment for that commit. Each section includes .NET 10 and 11, with a link to the corresponding run. A successful rerun replaces the comment and preserves results from the other workflow for that commit. Failed and stale runs leave the report untouched. Code coverage has its own comment.
 
 ## Source generator
 
@@ -22,8 +49,4 @@ These results isolate delegate and task overhead. They don't include routing, de
 
 ## Pull requests
 
-The separate PR benchmarks workflow runs BenchmarkDotNet's short job for both .NET 10 and .NET 11. For each framework it checks out the PR head and its base commit, then runs both on the same runner. It uses the PR's benchmark project for both builds, including when the base predates this project. The benchmark project references each checkout's library and source generator.
-
-The Actions job summary compares the mean time and allocations for each case. Positive percentages indicate that the PR is slower or allocates more. Both complete reports and the comparison are uploaded as artifacts. Run the workflow manually from the Actions tab as needed. It uses the in-process toolchain on both frameworks because BenchmarkDotNet 0.15.8 does not recognize .NET 11 for out-of-process runs. This sacrifices process isolation and may affect results.
-
-Each framework runs on a GitHub-hosted virtual machine. Base and PR run sequentially, so changing system load, compilation order and other activity can affect their comparison. Results are indicative. Investigate significant changes before drawing conclusions. The workflow does not fail on a timing threshold. If the PR's benchmark harness does not compile against its base, the comparison fails and needs a compatible harness.
+The [PR benchmarks workflow](../.github/workflows/pr-benchmarks.yml) uses the PR fixtures on both checkouts. It compares the generator and cached delegates on .NET 10 and 11 and uploads raw reports and a Markdown summary. Hosted-runner timings vary. Timing thresholds do not block a PR.

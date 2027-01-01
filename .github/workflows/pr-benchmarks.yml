@@ -4,20 +4,28 @@ on:
   pull_request:
     branches: [ master ]
   workflow_dispatch:
+  schedule:
+    - cron: '27 2 * * *'
+  push:
+    branches: [ master ]
+    tags: [ '*' ]
 
 permissions:
   contents: read
 
 concurrency:
-  group: pr-benchmarks-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: pr-benchmarks-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   benchmarks:
-    name: Compare benchmarks (${{ matrix.framework }})
+    name: Compare ${{ matrix.suite }} benchmarks (${{ matrix.framework }})
     runs-on: windows-2025
-    timeout-minutes: 90
+    timeout-minutes: 300
     env:
+      BENCHMARK_FULL: ${{ github.event_name != 'pull_request' }}
+      COMPARE: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/master') }}
+      BENCHMARK_SDK: '11.0.101'
       GIT_CONFIG_COUNT: 1
       GIT_CONFIG_KEY_0: core.longpaths
       GIT_CONFIG_VALUE_0: 'true'
@@ -25,28 +33,33 @@ jobs:
       fail-fast: false
       matrix:
         framework: [ net10.0, net11.0 ]
+        suite: [ Generator, Startup, Runtime ]
 
     steps:
       - name: Check out PR head
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           path: pr
 
       - name: Check out PR base
-        uses: actions/checkout@v4
+        if: env.COMPARE == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
           path: base
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: |
-            10.0.x
-            11.0.100
+            10.0.405
+            ${{ env.BENCHMARK_SDK }}
 
       - name: Use the PR benchmark harness for both commits
+        if: env.COMPARE == 'true'
         shell: pwsh
         run: |
           # The base may predate this benchmark project. Use the same fixtures
@@ -54,38 +67,67 @@ jobs:
           if (Test-Path base/benchmarks) { Remove-Item -Recurse -Force base/benchmarks }
           Copy-Item -Recurse pr/benchmarks base/benchmarks
 
-      - name: Build and measure base and PR
+      - name: Test PR report publication
+        run: node pr/.github/scripts/benchmark-comment.test.cjs
+
+      - name: Build and record environment
+        shell: pwsh
+        run: ./pr/benchmarks/Initialize-Benchmarks.ps1 -Framework ${{ matrix.framework }} -OutputPath benchmark-results/${{ matrix.framework }}
+
+      - name: Run isolated benchmarks
         shell: pwsh
         env:
           FRAMEWORK: ${{ matrix.framework }}
+          SUITE: ${{ matrix.suite }}
+          BuildInParallel: 'false'
+          RestoreBuildInParallel: 'false'
         run: |
-          foreach ($revision in @('base', 'pr')) {
+          $filters = @(switch ($env:SUITE) {
+            Generator { '*GeneratorBenchmarks*', '*ScenarioBenchmarks*' }
+            Startup   { '*StartupBenchmarks*' }
+            Runtime   { '*RuntimeHandlerBenchmarks*' }
+            default   { throw "Unknown benchmark suite $env:SUITE" }
+          })
+          $settings = if ($env:BENCHMARK_FULL -eq 'true') {
+            @('--launchCount', '5', '--warmupCount', '10', '--iterationCount', '20', '--iterationTime', '500')
+          } else {
+            @('--launchCount', '2', '--warmupCount', '3', '--iterationCount', '6', '--iterationTime', '150')
+          }
+          $revisions = if ($env:COMPARE -eq 'true') { 'base','pr' } else { 'pr' }
+          foreach ($revision in $revisions) {
             Push-Location $revision
             try {
-              dotnet build benchmarks/EndpointBenchmarks.csproj -c Release -f $env:FRAMEWORK
-              if ($LASTEXITCODE -ne 0) { throw "Build failed for $revision" }
               $artifacts = Join-Path $env:GITHUB_WORKSPACE "benchmark-results/$env:FRAMEWORK/$revision"
-              dotnet run -c Release -f $env:FRAMEWORK --no-build --project benchmarks -- --filter '*' --job Short --inProcess --exporters json --artifacts $artifacts
-              if ($LASTEXITCODE -ne 0) { throw "Benchmarks failed for $revision" }
+              dotnet "benchmarks/bin/Release/$env:FRAMEWORK/EndpointBenchmarks.dll" --filter @filters @settings --exporters json --artifacts $artifacts
+              if ($LASTEXITCODE) { throw "Benchmarks failed for $revision" }
             }
             finally { Pop-Location }
           }
 
-      - name: Compare results
+      - name: Validate and summarise
         shell: pwsh
-        env:
-          FRAMEWORK: ${{ matrix.framework }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          $resultDir = "benchmark-results/$env:FRAMEWORK"
-          & ./pr/benchmarks/Compare-Benchmarks.ps1 -BasePath "$resultDir/base/results" -PullRequestPath "$resultDir/pr/results" -OutputPath "$resultDir/comparison.md" -Framework $env:FRAMEWORK -BaseRevision $env:BASE_SHA -PullRequestRevision $env:HEAD_SHA
-          Get-Content -LiteralPath "$resultDir/comparison.md" -Raw | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $dir = "benchmark-results/${{ matrix.framework }}"
+          $options = @{}
+          if ($env:COMPARE -eq 'true') {
+            $options.BasePath = "$dir/base/results"
+            $options.BaseRevision = git -C base rev-parse HEAD
+          }
+          & ./pr/benchmarks/Compare-Benchmarks.ps1 @options -Suite ${{ matrix.suite }} -PullRequestPath "$dir/pr/results" -OutputPath "$dir/comparison.md" -Framework ${{ matrix.framework }} -PullRequestRevision (git -C pr rev-parse HEAD)
+          Get-Content "$dir/comparison.md" -Raw | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Upload PR comment data
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: pr-summary-${{ matrix.framework }}-${{ matrix.suite }}
+          path: benchmark-results/${{ matrix.framework }}/comparison.json
+          if-no-files-found: error
 
       - name: Upload benchmark reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: benchmarks-${{ matrix.framework }}
+          name: benchmarks-${{ matrix.framework }}-${{ matrix.suite }}
           path: benchmark-results/${{ matrix.framework }}
           if-no-files-found: warn

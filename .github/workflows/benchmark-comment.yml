@@ -1,0 +1,38 @@
+name: Publish benchmark results
+
+on:
+  workflow_run:
+    workflows: [HTTP benchmarks, PR benchmarks]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+
+concurrency:
+  group: benchmark-comment-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.path == '.github/workflows/http-benchmarks.yml' || github.event.workflow_run.path == '.github/workflows/pr-benchmarks.yml')
+    runs-on: ubuntu-latest
+    steps:
+      # The write-capable job only runs code from the trusted default branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+          pattern: ${{ github.event.workflow_run.path == '.github/workflows/http-benchmarks.yml' && 'http-summary-net*' || 'pr-summary-net*' }}
+          path: reports
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const { publish, read } = require('./.github/scripts/benchmark-comment.cjs');
+            await publish({github, context, reports: read});
