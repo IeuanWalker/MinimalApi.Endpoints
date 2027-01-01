@@ -1,79 +1,137 @@
 # HTTP benchmark results
 
-**The largest allocation savings came from route and query binding.** Compared with the master source generator, the PR saved 1,193 bytes per request on .NET 10 and 1,189 on .NET 11. Plain text saved 496 and 523 bytes respectively.
+The source generator and standard Minimal APIs traded places across launches in 17 of 20 HTTP comparisons. The measurements show no consistent speed advantage. Median managed allocations differed by at most 56 bytes per request on .NET 10 and 8 bytes on .NET 11.
 
-- **Dependency injection** showed smaller gains. A single scoped service saved 25 and 10 bytes, while a keyed singleton saved 207 and 169 bytes. With five service arguments the PR allocated 3 bytes more on .NET 10 and 75 fewer on .NET 11.
-- **Compared with Standard**, the PR source generator was within 59 bytes per request across all 20 scenario and runtime combinations.
-- **Timings varied in both directions.** The five-argument case took 16.7% longer than master on .NET 10 and 5.3% less time on .NET 11. Even the unchanged .NET 11 Standard scoped case moved from 15.17 to 20.59 µs. These measurements do not establish a consistent speedup.
+- **Route and query binding** saved 1,192 bytes per request on .NET 10 and 1,206 bytes on .NET 11 compared with master. The median paired timing gap against Standard went from +11.2% to −1.2% and from +10.3% to −0.8% respectively.
+- **Scoped activation** fell from 432 to 408 bytes in the isolated model and from 2,632 to 2,608 bytes in the actual request delegate on both runtimes. Both now match Standard for these allocations. The model's median time fell from 185 to 138 ns on .NET 10 and from 167 to 128 ns on .NET 11. The actual delegate's time differences were mixed.
+- **Timing drift** remains visible across processes. For example, the unchanged .NET 11 scoped Standard handler varied from −7.2% to +42.5% between revisions. Within the PR, the paired comparison for that case ranged from −4.0% to +1.8%. Prefer the paired comparisons when assessing overhead.
 
-**Source generator** uses class-based endpoints. **Standard** uses inline Minimal APIs without the endpoint library. Both use the same workload, service registrations and validation rules. The five-argument case reuses a scoped instance and resolves two transients. The standard app registers its own FluentValidation filter.
+The same harness ran against master (`32acf4c`) and the PR (`ca91856`) in Release on Windows 11 x64, SDK 11.0.101. Each revision ran in four fresh processes per framework. The runner balanced which revision ran first, reversed scenario order on even launches and alternated which implementation ran first in each pair.
 
-The same benchmark harness ran against master (`32acf4c`) and the PR (`19e32c8`) on Windows 11 x64 with SDK 11.0.101, .NET 10.0.16 and 11.0.1. Each framework ran master first, then the PR. BenchmarkDotNet 0.15.8 ran in-process in Release with one launch, 8 warm-ups and 12 measured iterations of 8,192 sequential requests per case.
+Each process primed GET and JSON traffic for eight seconds in total. Each scenario had four warm-up pairs followed by eight measured pairs, with at least 125 ms per batch. Every batch average uses completed operations. The tables report the median of the four process medians. Timing differences use paired ratios within each process, so comparing the displayed times directly can give a different result. The unchanged Standard control shows run-to-run drift.
 
-Each request includes HttpClient and TestServer. Startup, network traffic, database calls and concurrent load are excluded. Several iterations were shorter than BenchmarkDotNet recommends. The standard implementation is identical across revisions, so shifts in its timing give an indication of run-to-run variation. Small differences of a few bytes should also be treated cautiously.
+The ten HTTP scenarios include HttpClient and TestServer. The two scoped checks measure a model of activation and the actual mapped request delegate separately. The model includes DI scope creation, resolution and a handler-equivalent call. The delegate includes a fresh context, scope and response stream. Neither isolated check includes TestServer. The tests exclude network and concurrent traffic. Process-wide managed allocations can include background activity.
 
-[Reproduce the comparison](../README.md#http-pipeline-comparison)
+[Reproduce the comparison](../README.md#paired-http-comparison)
 
-## .NET 10
+## HTTP comparison (net10.0)
+
+Master 32acf4c / PR ca91856 on .NET 10.0.16
+
+Standard uses inline Minimal APIs. Each value is the median of four process medians. The final two rows isolate the scoped service case.
+
+### Time (µs/request)
+
+| Scenario | Master Source generator | Master Standard | PR Source generator | PR Standard |
+|---|---:|---:|---:|---:|
+| GET plain text, no DI | 7.672 | 6.836 | 7.068 | 7.048 |
+| GET 1 scoped service | 7.999 | 7.971 | 7.949 | 8.146 |
+| GET 3 mixed services | 7.966 | 7.825 | 8.134 | 8.022 |
+| GET 5 mixed services | 7.881 | 8.123 | 8.123 | 8.015 |
+| GET keyed singleton | 7.657 | 7.654 | 7.885 | 7.900 |
+| GET route + query | 9.163 | 8.183 | 8.554 | 8.605 |
+| POST JSON + scoped service | 15.881 | 15.864 | 15.806 | 15.959 |
+| GET async + scoped service | 8.744 | 8.661 | 8.776 | 8.751 |
+| POST validation, valid | 17.599 | 17.689 | 17.690 | 18.083 |
+| POST validation, rejected | 22.600 | 22.335 | 24.385 | 25.647 |
+| Scoped activation model | 0.185 | 0.148 | 0.138 | 0.133 |
+| Scoped request delegate | 1.078 | 1.049 | 1.054 | 1.042 |
 
 ### Managed allocations (bytes/request)
 
 | Scenario | Master Source generator | Master Standard | PR Source generator | PR Standard |
 |---|---:|---:|---:|---:|
-| GET plain text | 8,593 | 8,096 | 8,097 | 8,096 |
-| GET 1 scoped service | 8,778 | 8,753 | 8,753 | 8,754 |
-| GET 3 mixed services | 8,809 | 8,770 | 8,809 | 8,770 |
-| GET 5 mixed services | 8,833 | 8,777 | 8,836 | 8,777 |
-| GET keyed singleton | 8,745 | 8,537 | 8,538 | 8,538 |
-| GET route + query | 10,066 | 8,873 | 8,873 | 8,874 |
-| POST JSON + scoped service | 11,589 | 11,557 | 11,557 | 11,560 |
-| GET async + scoped service | 9,068 | 9,043 | 9,043 | 9,043 |
-| POST validation, valid | 12,300 | 12,066 | 12,086 | 12,083 |
-| POST validation, rejected | 14,637 | 14,418 | 14,419 | 14,418 |
+| GET plain text, no DI | 8,592 | 8,096 | 8,096 | 8,096 |
+| GET 1 scoped service | 8,776 | 8,752 | 8,752 | 8,752 |
+| GET 3 mixed services | 8,808 | 8,768 | 8,768 | 8,768 |
+| GET 5 mixed services | 8,832 | 8,776 | 8,832 | 8,776 |
+| GET keyed singleton | 8,744 | 8,536 | 8,536 | 8,536 |
+| GET route + query | 10,064 | 8,872 | 8,872 | 8,872 |
+| POST JSON + scoped service | 11,562 | 11,538 | 11,539 | 11,539 |
+| GET async + scoped service | 9,065 | 9,041 | 9,041 | 9,041 |
+| POST validation, valid | 12,257 | 12,041 | 12,044 | 12,044 |
+| POST validation, rejected | 14,571 | 14,356 | 14,357 | 14,357 |
+| Scoped activation model | 432 | 408 | 408 | 408 |
+| Scoped request delegate | 2,632 | 2,608 | 2,608 | 2,608 |
 
-### Mean time (µs/request ± 99.9% confidence interval half-width)
+### Timing variation
+
+Generator vs Standard uses paired batches. Each cell shows the median and range of four launch differences. Mixed means the range includes zero. Positive means slower. The unchanged Standard control helps identify drift between revisions.
+
+| Scenario | Master generator vs Standard | PR generator vs Standard | PR vs master generator | PR vs master Standard |
+|---|---:|---:|---:|---:|
+| GET plain text, no DI | +10.2% (+10.0% to +13.8%) | +0.6% (+0.4% to +2.2%) | -6.9% (-15.7% to -4.4%) | +3.8% (-4.4% to +5.8%) mixed |
+| GET 1 scoped service | +0.2% (-0.1% to +1.0%) mixed | -2.3% (-2.9% to -0.1%) | +3.2% (-4.1% to +6.7%) mixed | +6.3% (-3.8% to +11.5%) mixed |
+| GET 3 mixed services | +1.1% (-0.1% to +2.0%) mixed | +1.5% (+0.2% to +2.7%) | +3.2% (-0.9% to +7.0%) mixed | +3.0% (+0.2% to +5.6%) |
+| GET 5 mixed services | -2.6% (-3.1% to -0.1%) | +2.0% (-0.6% to +2.9%) mixed | +2.8% (-8.0% to +3.7%) mixed | -0.8% (-13.5% to +0.4%) mixed |
+| GET keyed singleton | +0.9% (-2.0% to +3.0%) mixed | -0.7% (-2.8% to +0.6%) mixed | +2.4% (-4.2% to +5.6%) mixed | +3.7% (-4.4% to +6.3%) mixed |
+| GET route + query | +11.2% (+10.4% to +12.9%) | -1.2% (-2.6% to +0.3%) mixed | -8.0% (-9.3% to -6.0%) | +3.2% (+1.3% to +5.3%) |
+| POST JSON + scoped service | -0.3% (-1.5% to +0.3%) mixed | -0.1% (-1.2% to +1.7%) mixed | -0.1% (-1.3% to +3.0%) mixed | +0.4% (-2.2% to +2.1%) mixed |
+| GET async + scoped service | +1.5% (0.0% to +2.8%) | -0.4% (-1.2% to +1.1%) mixed | -0.9% (-7.4% to +3.5%) mixed | +1.8% (-6.2% to +2.6%) mixed |
+| POST validation, valid | +2.3% (-1.2% to +6.2%) mixed | +0.2% (-1.6% to +3.4%) mixed | +2.0% (-2.9% to +3.5%) mixed | +3.9% (-0.4% to +6.2%) mixed |
+| POST validation, rejected | +1.7% (-2.3% to +4.9%) mixed | +1.4% (-3.1% to +7.3%) mixed | +8.5% (+3.2% to +16.5%) | +12.0% (+3.1% to +16.8%) |
+| Scoped activation model | +25.5% (+14.3% to +30.8%) | +2.6% (+0.8% to +5.1%) | -26.3% (-27.4% to -24.4%) | -9.7% (-14.9% to -7.1%) |
+| Scoped request delegate | +4.9% (-2.3% to +8.7%) mixed | +0.1% (-1.8% to +2.6%) mixed | -4.5% (-6.7% to +2.6%) mixed | -0.4% (-2.5% to +1.2%) mixed |
+
+Ranges are descriptive, not confidence intervals. TestServer includes client overhead. Process-wide allocation counts include background work.
+
+## HTTP comparison (net11.0)
+
+Master 32acf4c / PR ca91856 on .NET 11.0.1
+
+Standard uses inline Minimal APIs. Each value is the median of four process medians. The final two rows isolate the scoped service case.
+
+### Time (µs/request)
 
 | Scenario | Master Source generator | Master Standard | PR Source generator | PR Standard |
 |---|---:|---:|---:|---:|
-| GET plain text | 7.84 ± 0.71 | 7.14 ± 0.70 | 7.04 ± 0.44 | 8.43 ± 2.33 |
-| GET 1 scoped service | 7.59 ± 0.27 | 8.32 ± 0.90 | 7.85 ± 0.57 | 9.43 ± 2.27 |
-| GET 3 mixed services | 7.62 ± 0.27 | 7.81 ± 0.25 | 7.70 ± 0.41 | 8.86 ± 1.21 |
-| GET 5 mixed services | 7.64 ± 0.26 | 7.80 ± 0.34 | 8.91 ± 1.48 | 7.68 ± 0.25 |
-| GET keyed singleton | 7.63 ± 0.39 | 7.55 ± 0.19 | 8.09 ± 0.28 | 7.71 ± 0.23 |
-| GET route + query | 8.98 ± 0.42 | 7.92 ± 0.25 | 8.00 ± 0.20 | 8.13 ± 0.42 |
-| POST JSON + scoped service | 22.66 ± 2.97 | 19.66 ± 2.46 | 25.00 ± 4.27 | 20.96 ± 1.58 |
-| GET async + scoped service | 9.75 ± 0.82 | 8.81 ± 0.65 | 9.29 ± 1.19 | 8.53 ± 0.42 |
-| POST validation, valid | 28.92 ± 2.96 | 25.35 ± 2.38 | 33.13 ± 5.61 | 35.42 ± 6.32 |
-| POST validation, rejected | 42.16 ± 5.09 | 41.80 ± 3.62 | 41.34 ± 1.65 | 45.87 ± 5.37 |
-
-## .NET 11
+| GET plain text, no DI | 8.746 | 7.688 | 8.361 | 8.174 |
+| GET 1 scoped service | 8.738 | 8.964 | 9.470 | 9.722 |
+| GET 3 mixed services | 9.409 | 9.243 | 9.376 | 9.477 |
+| GET 5 mixed services | 8.912 | 9.015 | 9.514 | 9.606 |
+| GET keyed singleton | 9.007 | 8.881 | 9.419 | 9.224 |
+| GET route + query | 10.982 | 9.484 | 9.758 | 9.905 |
+| POST JSON + scoped service | 19.771 | 19.512 | 19.967 | 20.176 |
+| GET async + scoped service | 9.736 | 9.568 | 9.995 | 9.968 |
+| POST validation, valid | 22.434 | 22.588 | 22.194 | 21.798 |
+| POST validation, rejected | 27.061 | 27.093 | 27.832 | 27.328 |
+| Scoped activation model | 0.167 | 0.126 | 0.128 | 0.129 |
+| Scoped request delegate | 1.037 | 1.021 | 1.001 | 1.010 |
 
 ### Managed allocations (bytes/request)
 
 | Scenario | Master Source generator | Master Standard | PR Source generator | PR Standard |
 |---|---:|---:|---:|---:|
-| GET plain text | 10,141 | 9,619 | 9,618 | 9,617 |
-| GET 1 scoped service | 10,360 | 10,302 | 10,350 | 10,330 |
-| GET 3 mixed services | 10,370 | 10,344 | 10,343 | 10,331 |
-| GET 5 mixed services | 10,425 | 10,341 | 10,350 | 10,331 |
-| GET keyed singleton | 10,300 | 10,083 | 10,131 | 10,087 |
-| GET route + query | 11,686 | 10,478 | 10,497 | 10,466 |
-| POST JSON + scoped service | 13,249 | 13,223 | 13,238 | 13,207 |
-| GET async + scoped service | 10,633 | 10,606 | 10,625 | 10,625 |
-| POST validation, valid | 13,950 | 13,699 | 13,778 | 13,754 |
-| POST validation, rejected | 16,343 | 16,102 | 16,183 | 16,161 |
+| GET plain text, no DI | 9,975 | 9,479 | 9,480 | 9,480 |
+| GET 1 scoped service | 10,162 | 10,136 | 10,143 | 10,142 |
+| GET 3 mixed services | 10,201 | 10,163 | 10,160 | 10,162 |
+| GET 5 mixed services | 10,220 | 10,165 | 10,170 | 10,172 |
+| GET keyed singleton | 10,128 | 9,922 | 9,925 | 9,923 |
+| GET route + query | 11,492 | 10,280 | 10,286 | 10,288 |
+| POST JSON + scoped service | 13,136 | 13,113 | 13,152 | 13,150 |
+| GET async + scoped service | 10,564 | 10,542 | 10,541 | 10,541 |
+| POST validation, valid | 13,982 | 13,727 | 13,810 | 13,802 |
+| POST validation, rejected | 16,477 | 16,241 | 16,318 | 16,326 |
+| Scoped activation model | 432 | 408 | 408 | 408 |
+| Scoped request delegate | 2,632 | 2,608 | 2,608 | 2,608 |
 
-### Mean time (µs/request ± 99.9% confidence interval half-width)
+### Timing variation
 
-| Scenario | Master Source generator | Master Standard | PR Source generator | PR Standard |
+Generator vs Standard uses paired batches. Each cell shows the median and range of four launch differences. Mixed means the range includes zero. Positive means slower. The unchanged Standard control helps identify drift between revisions.
+
+| Scenario | Master generator vs Standard | PR generator vs Standard | PR vs master generator | PR vs master Standard |
 |---|---:|---:|---:|---:|
-| GET plain text | 14.96 ± 1.14 | 16.05 ± 3.19 | 13.87 ± 1.59 | 17.94 ± 7.50 |
-| GET 1 scoped service | 16.57 ± 1.47 | 15.17 ± 2.28 | 14.59 ± 1.29 | 20.59 ± 2.47 |
-| GET 3 mixed services | 16.64 ± 1.07 | 16.09 ± 2.14 | 15.30 ± 1.63 | 15.17 ± 1.22 |
-| GET 5 mixed services | 16.18 ± 1.56 | 18.00 ± 2.94 | 15.32 ± 1.76 | 14.02 ± 0.43 |
-| GET keyed singleton | 16.71 ± 2.32 | 14.52 ± 1.27 | 14.51 ± 1.65 | 13.40 ± 0.56 |
-| GET route + query | 16.06 ± 0.67 | 16.55 ± 3.36 | 16.93 ± 1.58 | 15.61 ± 2.07 |
-| POST JSON + scoped service | 24.42 ± 0.99 | 25.00 ± 2.95 | 24.46 ± 2.97 | 23.17 ± 0.88 |
-| GET async + scoped service | 16.25 ± 0.42 | 16.44 ± 0.89 | 15.87 ± 0.45 | 16.36 ± 0.85 |
-| POST validation, valid | 28.03 ± 1.21 | 28.69 ± 2.48 | 25.68 ± 1.05 | 25.05 ± 0.93 |
-| POST validation, rejected | 34.99 ± 0.67 | 35.23 ± 1.06 | 32.20 ± 1.14 | 31.53 ± 0.91 |
+| GET plain text, no DI | +11.3% (+9.2% to +11.9%) | +0.3% (-3.7% to +2.1%) mixed | -5.9% (-30.1% to +19.4%) mixed | +7.2% (-20.5% to +23.2%) mixed |
+| GET 1 scoped service | -0.5% (-3.2% to +1.5%) mixed | -0.4% (-4.0% to +1.8%) mixed | +9.3% (-3.8% to +42.7%) mixed | +9.1% (-7.2% to +42.5%) mixed |
+| GET 3 mixed services | -1.0% (-7.2% to +3.8%) mixed | +1.6% (-2.1% to +4.0%) mixed | +0.6% (-1.8% to +25.0%) mixed | +0.3% (-5.9% to +25.5%) mixed |
+| GET 5 mixed services | -0.7% (-1.8% to +1.4%) mixed | -0.5% (-2.8% to +0.5%) mixed | +7.3% (-35.8% to +20.0%) mixed | +6.9% (-35.3% to +21.5%) mixed |
+| GET keyed singleton | +1.3% (-1.4% to +2.8%) mixed | +4.1% (-1.9% to +7.8%) mixed | +8.4% (-15.5% to +27.9%) mixed | +4.0% (-11.5% to +22.2%) mixed |
+| GET route + query | +10.3% (+8.1% to +12.0%) | -0.8% (-2.1% to +1.5%) mixed | -8.4% (-26.4% to +11.0%) mixed | +6.3% (-28.5% to +22.8%) mixed |
+| POST JSON + scoped service | -0.2% (-1.0% to +2.5%) mixed | 0.0% (-0.2% to +1.1%) mixed | +5.6% (-14.3% to +14.9%) mixed | +5.8% (-14.1% to +15.9%) mixed |
+| GET async + scoped service | +2.4% (-0.3% to +8.2%) mixed | +1.5% (-2.3% to +14.2%) mixed | +2.3% (-18.8% to +38.5%) mixed | +4.3% (-20.5% to +25.9%) mixed |
+| POST validation, valid | +1.5% (-1.0% to +5.6%) mixed | +2.6% (-2.4% to +4.2%) mixed | +1.9% (-16.5% to +8.0%) mixed | +1.1% (-14.5% to +8.1%) mixed |
+| POST validation, rejected | +1.2% (-0.9% to +3.3%) mixed | +1.8% (-2.4% to +4.6%) mixed | +1.6% (-7.3% to +9.2%) mixed | +2.3% (-9.3% to +6.0%) mixed |
+| Scoped activation model | +30.7% (+29.8% to +35.0%) | -0.1% (-1.9% to +1.0%) mixed | -22.4% (-25.7% to -16.2%) | +3.2% (-2.7% to +12.1%) mixed |
+| Scoped request delegate | +2.7% (-0.4% to +5.2%) mixed | +0.4% (-3.6% to +2.2%) mixed | -4.6% (-9.9% to +5.3%) mixed | -1.9% (-8.2% to +8.8%) mixed |
+
+Ranges are descriptive, not confidence intervals. TestServer includes client overhead. Process-wide allocation counts include background work.
