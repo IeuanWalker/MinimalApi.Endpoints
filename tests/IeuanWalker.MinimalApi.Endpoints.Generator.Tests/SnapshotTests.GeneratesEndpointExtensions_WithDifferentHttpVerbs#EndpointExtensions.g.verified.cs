@@ -20,8 +20,6 @@ public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
-		builder.Services.AddScoped<global::TestNamespace.UpdateUserEndpoint>();
-		builder.Services.AddScoped<global::TestNamespace.PatchUserEndpoint>();
 
 		return builder;
 	}
@@ -32,8 +30,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder put_Users_0 = app
 			.MapPut("/api/users/{id}", static (
 				global::TestNamespace.UpdateUserRequest request,
-				[FromServices] global::TestNamespace.UpdateUserEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.UpdateUserEndpoint().Handle(request, ct))
 			.WithTags("Users")
 			.WithName("put_Users_22e72e5a22c54add");
 
@@ -43,8 +40,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder patch_Users_1 = app
 			.MapPatch("/api/users/{id}", static (
 				global::TestNamespace.PatchUserRequest request,
-				[FromServices] global::TestNamespace.PatchUserEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.PatchUserEndpoint().Handle(request, ct))
 			.WithTags("Users")
 			.WithName("patch_Users_78528eca55974a8f");
 

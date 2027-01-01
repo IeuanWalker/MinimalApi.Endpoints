@@ -3,10 +3,10 @@
 
 [![Read the docs](https://img.shields.io/badge/wiki-read%20the%20docs-blue?style=for-the-badge)](https://github.com/IeuanWalker/MinimalApi.Endpoints/wiki)
 
-**MinimalApi.Endpoints** is a source generator that lets you write clean, class-based endpoints for .NET Minimal APIs - no runtime reflection, no boilerplate. Inspired by [FastEndpoints](https://github.com/FastEndpoints/FastEndpoints), but fully **source-generated** and gives you complete control.
+**MinimalApi.Endpoints** is a source generator that lets you write clean, class-based endpoints for .NET Minimal APIs - no runtime assembly scanning, no boilerplate. Inspired by [FastEndpoints](https://github.com/FastEndpoints/FastEndpoints), but fully **source-generated** and gives you complete control.
 
 ## Why Use This?
-- **🚀 Zero Runtime Overhead** - Everything is source-generated; no reflection, no hidden costs
+- **🚀 Compile-time endpoint discovery** - Generated route handlers construct endpoints directly where possible
 - **🏗️ Clean Architecture** - Organise endpoints into testable, maintainable classes, which nudges you towards [REPR Design Pattern (Request-Endpoint-Response)](https://deviq.com/design-patterns/repr-design-pattern) and [Vertical Slice Architecture](https://www.milanjovanovic.tech/blog/vertical-slice-architecture)
 - **🔧 Full Control**: Complete access to `RouteHandlerBuilder` and `RouteGroupBuilder` - it's just Minimal APIs underneath
 - **📁 Better Organization** - [Group](https://github.com/IeuanWalker/MinimalApi.Endpoints/wiki/Grouping) endpoints clearly; perfect for large projects
@@ -21,13 +21,36 @@
 
 ```csharp
 var builder = WebApplication.CreateBuilder();
-builder.AddEndpoints(); // Registers endpoints as services
+builder.AddEndpoints(); // Registers validators and endpoints that require DI activation
 
 var app = builder.Build();
 app.MapEndpoints();     // Maps all routes
 ```
 
-That's it! Your endpoints are now mapped with zero runtime reflection.
+## Endpoint construction and migration
+
+Give each endpoint one public constructor and register its dependencies as usual. The generated handler receives the services from ASP.NET Core and calls the constructor each time the handler runs. This works with primary constructors, traditional constructors and endpoints imported from shared projects. The endpoint interfaces and `Handle` signatures stay the same.
+
+For example, a `PingEndpoint(IClock clock)` without a request model maps to a handler like this:
+
+```csharp
+app.MapGet("/ping", static (
+    [FromServices] global::IClock dependency0,
+    CancellationToken ct) => new global::PingEndpoint(dependency0).Handle(ct));
+```
+
+**Breaking change:** directly constructed endpoints are no longer registered as scoped services. Move shared request state and test replacements into injected services. Registering a custom endpoint factory or resolving the endpoint separately will no longer affect the mapped handler. Filters inspecting handler arguments now see the constructor dependencies in place of the endpoint instance.
+
+Disposable endpoints and constructors with optional parameters retain scoped activation so DI handles cleanup and defaults. String, integer (`int`), Boolean and character keys on `[FromKeyedServices]` are forwarded directly. Other keys use scoped activation.
+
+| Diagnostic | How to resolve it |
+| --- | --- |
+| MINAPI018 / MINAPI019 | Provide exactly one public constructor. |
+| MINAPI020 | Use ordinary service parameters passed by value. Initialise required members in a constructor marked `[SetsRequiredMembers]`. |
+| MINAPI021 | Make dependency types accessible and reference their assemblies from the host. |
+| MINAPI014 | Resolve conflicting type names across assemblies. |
+
+See the [HTTP benchmarks](benchmarks/README.md#http-pipeline-comparison) for a reproducible comparison with inline Minimal APIs.
 
 ## Full access to configure your endpoints
 You have complete access to the `RouteHandlerBuilder`, so you can configure endpoints exactly like standard Minimal APIs:

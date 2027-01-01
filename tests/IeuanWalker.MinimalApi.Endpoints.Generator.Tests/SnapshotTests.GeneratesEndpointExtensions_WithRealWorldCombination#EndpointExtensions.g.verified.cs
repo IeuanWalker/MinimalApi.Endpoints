@@ -22,15 +22,9 @@ public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
-		builder.Services.AddScoped<global::TestNamespace.HealthCheckEndpoint>();
 		builder.Services.AddSingleton<IValidator<global::TestNamespace.SearchUsersRequest>, global::TestNamespace.SearchUsersRequestValidator>();
-		builder.Services.AddScoped<global::TestNamespace.SearchUsersEndpoint>();
 		builder.Services.AddSingleton<IValidator<global::TestNamespace.CreateUserRequest>, global::TestNamespace.CreateUserRequestValidator>();
-		builder.Services.AddScoped<global::TestNamespace.CreateUserEndpoint>();
-		builder.Services.AddScoped<global::TestNamespace.GetUserByIdEndpoint>();
 		builder.Services.AddSingleton<IValidator<global::TestNamespace.UpdateUserRequest>, global::TestNamespace.UpdateUserRequestValidator>();
-		builder.Services.AddScoped<global::TestNamespace.UpdateUserEndpoint>();
-		builder.Services.AddScoped<global::TestNamespace.DeleteUserEndpoint>();
 
 		return builder;
 	}
@@ -45,8 +39,7 @@ public static class EndpointExtensions
 		// GET: /health
 		RouteHandlerBuilder get_Health_0 = app
 			.MapGet("/health", static (
-				[FromServices] global::TestNamespace.HealthCheckEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(ct));
+				CancellationToken ct) => new global::TestNamespace.HealthCheckEndpoint().Handle(ct));
 
 		global::TestNamespace.HealthCheckEndpoint.Configure(get_Health_0);
 
@@ -60,8 +53,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder get_Search_1 = group_apiEndpointGroup_1
 			.MapGet("/search", static (
 				[AsParameters] global::TestNamespace.SearchUsersRequest request,
-				[FromServices] global::TestNamespace.SearchUsersEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.SearchUsersEndpoint().Handle(request, ct))
 			.DisableValidation()
 			.AddEndpointFilter<FluentValidationFilter<global::TestNamespace.SearchUsersRequest>>()
 			.ProducesValidationProblem();
@@ -72,8 +64,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder post__2 = group_apiEndpointGroup_1
 			.MapPost("/", static (
 				[FromBody] global::TestNamespace.CreateUserRequest request,
-				[FromServices] global::TestNamespace.CreateUserEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.CreateUserEndpoint().Handle(request, ct))
 			.DisableValidation()
 			.AddEndpointFilter<FluentValidationFilter<global::TestNamespace.CreateUserRequest>>()
 			.ProducesValidationProblem();
@@ -90,8 +81,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder get_Users_3 = group_usersEndpointGroup_2
 			.MapGet("/{id}", static (
 				[FromRoute] global::TestNamespace.GetUserByIdRequest request,
-				[FromServices] global::TestNamespace.GetUserByIdEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct));
+				CancellationToken ct) => new global::TestNamespace.GetUserByIdEndpoint().Handle(request, ct));
 
 		global::TestNamespace.GetUserByIdEndpoint.Configure(get_Users_3);
 
@@ -99,8 +89,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder put_Users_4 = group_usersEndpointGroup_2
 			.MapPut("/{id}", static (
 				[FromBody] global::TestNamespace.UpdateUserRequest request,
-				[FromServices] global::TestNamespace.UpdateUserEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.UpdateUserEndpoint().Handle(request, ct))
 			.DisableValidation()
 			.AddEndpointFilter<FluentValidationFilter<global::TestNamespace.UpdateUserRequest>>()
 			.ProducesValidationProblem();
@@ -111,8 +100,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder delete_Users_5 = group_usersEndpointGroup_2
 			.MapDelete("/{id}", static (
 				[FromRoute] global::TestNamespace.DeleteUserRequest request,
-				[FromServices] global::TestNamespace.DeleteUserEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct));
+				CancellationToken ct) => new global::TestNamespace.DeleteUserEndpoint().Handle(request, ct));
 
 		global::TestNamespace.DeleteUserEndpoint.Configure(delete_Users_5);
 

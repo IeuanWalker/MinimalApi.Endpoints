@@ -23,7 +23,6 @@ public static class EndpointExtensions
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
 		builder.Services.AddSingleton<IValidator<global::TestNamespace.CreateRequest>, global::TestNamespace.CreateRequestValidatorA>();
-		builder.Services.AddScoped<global::TestNamespace.ValidatorEndpoint>();
 
 		// Validators not directly related to an endpoints request model
 		builder.Services.AddSingleton<IValidator<global::TestNamespace.CreateRequest>, global::TestNamespace.CreateRequestValidatorB>();
@@ -37,8 +36,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder post_Val_0 = app
 			.MapPost("/api/val", static (
 				global::TestNamespace.CreateRequest request,
-				[FromServices] global::TestNamespace.ValidatorEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.ValidatorEndpoint().Handle(request, ct))
 			.WithTags("Val")
 			.WithName("post_Val_696480cd7ca9479f")
 			.DisableValidation()

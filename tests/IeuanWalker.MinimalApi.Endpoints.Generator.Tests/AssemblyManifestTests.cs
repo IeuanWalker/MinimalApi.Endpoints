@@ -865,10 +865,10 @@ public class AssemblyManifestTests
 	}
 
 	[Theory]
-	[InlineData("", "public Example() {} public Example(Service s) {}", "MINAPI017")]
-	[InlineData("", "private Example() {}", "MINAPI018")]
-	[InlineData("(ref int x)", "", "MINAPI019")]
-	[InlineData("", "public required Service Value { get; init; }", "MINAPI019")]
+	[InlineData("", "public Example() {} public Example(Service s) {}", "MINAPI018")]
+	[InlineData("", "private Example() {}", "MINAPI019")]
+	[InlineData("(ref int x)", "", "MINAPI020")]
+	[InlineData("", "public required Service Value { get; init; }", "MINAPI020")]
 	public void InvalidActivationReportsDiagnostic(string parameters, string members, string id)
 	{
 		var host = Generate("Host", ActivationSource(parameters, members));
@@ -885,9 +885,10 @@ public class AssemblyManifestTests
 	}
 
 	[Theory]
-	[InlineData(", System.IDisposable", "public void Dispose() {}","")]
-	[InlineData(", System.IAsyncDisposable", "public ValueTask DisposeAsync() => default;","")]
+	[InlineData(", System.IDisposable", "public void Dispose() {}", "")]
+	[InlineData(", System.IAsyncDisposable", "public ValueTask DisposeAsync() => default;", "")]
 	[InlineData("", "", "(Service? service = null)")]
+	[InlineData("", "", "([Microsoft.Extensions.DependencyInjection.FromKeyedServices(typeof(Service))] Service service)")]
 	public void ContainerOwnsLifetimeOrOptionalDefaults(string extra, string members, string parameters)
 	{
 		var host = Generate("Host", ActivationSource(parameters, members, extra));
@@ -923,7 +924,7 @@ public class AssemblyManifestTests
 		var dependency = CompileLibrary("Dependency", "namespace Other; public class Service {}");
 		var library = CompileLibrary("Feature", ActivationSource("(Other.Service service)", ""), dependency);
 		var host = Generate("Host", includeBookings, library);
-		host.Driver.GetRunResult().Diagnostics.ShouldContain(d => d.Id == "MINAPI020");
+		host.Driver.GetRunResult().Diagnostics.ShouldContain(d => d.Id == "MINAPI021");
 	}
 
 	[Fact]

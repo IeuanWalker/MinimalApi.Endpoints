@@ -396,8 +396,8 @@ public partial class EndpointGenerator
 			return null;
 		}
 
-		return new EndpointInfo(name, method, pattern, Text("WithName"), Text("WithTags"),
+		return WithActivation(compilation, type, new EndpointInfo(name, method, pattern, Text("WithName"), Text("WithTags"),
 			group?.ToDisplayString(), request?.ToDisplayString(modelTypeFormat), binding,
-			Value("DisableValidation") is true, response?.ToDisplayString(), default, [], Value("ResponseIsNullable") is true);
+			Value("DisableValidation") is true, response?.ToDisplayString(), default, [], Value("ResponseIsNullable") is true), canReference);
 	}
 }

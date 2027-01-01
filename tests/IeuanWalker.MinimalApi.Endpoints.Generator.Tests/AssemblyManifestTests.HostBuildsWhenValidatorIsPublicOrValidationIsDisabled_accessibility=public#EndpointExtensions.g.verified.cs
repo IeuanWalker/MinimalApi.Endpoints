@@ -23,7 +23,6 @@ public static class EndpointExtensions
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
 		builder.Services.AddSingleton<IValidator<global::Contracts.Request>, global::Contracts.RequestValidator>();
-		builder.Services.AddScoped<global::Contracts.Create>();
 
 		return builder;
 	}
@@ -40,8 +39,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder post_BookingsCreate_0 = group_bookingGroup_0
 			.MapPost("/create", static (
 				[FromBody] global::Contracts.Request request,
-				[FromServices] global::Contracts.Create endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::Contracts.Create().Handle(request, ct))
 			.WithTags("Bookings")
 			.WithName("post_BookingsCreate_08cc380fe99f1100")
 			.DisableValidation()

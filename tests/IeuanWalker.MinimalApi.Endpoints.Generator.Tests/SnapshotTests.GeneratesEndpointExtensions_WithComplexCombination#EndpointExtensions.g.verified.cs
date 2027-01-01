@@ -23,7 +23,6 @@ public static class EndpointExtensions
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
 		builder.Services.AddSingleton<IValidator<global::TestNamespace.CreateUserRequest>, global::TestNamespace.CreateUserRequestValidator>();
-		builder.Services.AddScoped<global::TestNamespace.CreateUserEndpoint>();
 
 		return builder;
 	}
@@ -40,8 +39,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder post_Users_0 = group_userEndpointGroup_0
 			.MapPost("/", static (
 				[FromBody] global::TestNamespace.CreateUserRequest request,
-				[FromServices] global::TestNamespace.CreateUserEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.CreateUserEndpoint().Handle(request, ct))
 			.DisableValidation()
 			.AddEndpointFilter<FluentValidationFilter<global::TestNamespace.CreateUserRequest>>()
 			.ProducesValidationProblem();

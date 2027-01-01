@@ -47,6 +47,20 @@ The runtime benchmarks compare an async wrapper, direct task forwarding and the 
 
 These results isolate delegate and task overhead. They don't include routing, dependency injection, serialization, filters, networking or a real I/O operation. Scheduled continuations can complete before the calling delegate returns. Asynchronous continuations can also run on other threads, so the memory diagnoser's allocations do not necessarily include all work on those threads.
 
+## HTTP pipeline comparison
+
+[StandardApi](Comparison/StandardApi) maps inline handlers. [GeneratedApi](Comparison/GeneratedApi) uses the generator and library from the current checkout. Both applications link the same [calculator and contracts](Comparison/Workload.cs). The GET returns plain text without dependencies. The POST binds JSON, calls a scoped calculator and returns JSON. Both use completed tasks.
+
+```powershell
+dotnet run -c Release -f net11.0 --project benchmarks -- --filter '*HttpPipelineBenchmarks*' --job Short --inProcess --warmupCount 8 --iterationCount 12 --invocationCount 16384 --exporters json
+```
+
+Repeat with `net10.0`. To compare versions, use this benchmark directory in both checkouts as the PR workflow does. Compare the generated handler against the inline handler in the same run as well as against the other revision.
+
+Setup verifies HTTP status, media type and body for both apps. Each measurement includes a sequential request through HttpClient and ASP.NET Core TestServer, routing, binding, service resolution, response buffering and disposal. Startup, Kestrel, network transport and external I/O are excluded. Client and test server allocations contribute to the totals. Use repeated runs on idle hardware to assess timing differences.
+
+The cached delegate benchmarks use optional constructor parameters so both revisions resolve endpoint instances through DI. The HTTP cases exercise direct construction on versions that support it.
+
 ## Pull requests
 
 The [PR benchmarks workflow](../.github/workflows/pr-benchmarks.yml) uses the PR fixtures on both checkouts. It compares the generator and cached delegates on .NET 10 and 11 and uploads raw reports and a Markdown summary. Hosted-runner timings vary. Timing thresholds do not block a PR.

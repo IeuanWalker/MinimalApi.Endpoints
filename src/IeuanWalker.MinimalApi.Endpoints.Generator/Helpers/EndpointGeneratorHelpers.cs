@@ -23,8 +23,22 @@ static class EndpointGeneratorHelpers
 		{
 			builder.AppendLine($"{endpoint.GetBindingType()}global::{endpoint.RequestType} request,");
 		}
-		builder.AppendLine($"[FromServices] global::{endpoint.TypeName} endpoint,");
-		builder.Append($"CancellationToken ct) => endpoint.Handle({(endpoint.RequestType is not null ? "request, " : string.Empty)}ct))");
+		string instance = "endpoint";
+		if (endpoint.Dependencies.IsDefault)
+		{
+			builder.AppendLine($"[FromServices] global::{endpoint.TypeName} endpoint,");
+		}
+		else
+		{
+			string[] arguments = new string[endpoint.Dependencies.Length];
+			for (int i = 0; i < arguments.Length; i++)
+			{
+				arguments[i] = $"dependency{i}";
+				builder.AppendLine($"{endpoint.Dependencies[i]} {arguments[i]},");
+			}
+			instance = $"new global::{endpoint.TypeName}({string.Join(", ", arguments)})";
+		}
+		builder.Append($"CancellationToken ct) => {instance}.Handle({(endpoint.RequestType is not null ? "request, " : string.Empty)}ct))");
 
 		builder.DecreaseIndent();
 

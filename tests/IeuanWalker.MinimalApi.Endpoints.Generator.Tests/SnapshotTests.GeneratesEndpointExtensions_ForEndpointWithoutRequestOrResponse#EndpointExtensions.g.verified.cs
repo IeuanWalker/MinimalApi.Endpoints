@@ -20,7 +20,6 @@ public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
-		builder.Services.AddScoped<global::TestNamespace.HealthCheckEndpoint>();
 
 		return builder;
 	}
@@ -30,8 +29,7 @@ public static class EndpointExtensions
 		// GET: /health
 		RouteHandlerBuilder get_Health_0 = app
 			.MapGet("/health", static (
-				[FromServices] global::TestNamespace.HealthCheckEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(ct))
+				CancellationToken ct) => new global::TestNamespace.HealthCheckEndpoint().Handle(ct))
 			.WithTags("Health")
 			.WithName("get_Health_fc069b6e57de7abe");
 

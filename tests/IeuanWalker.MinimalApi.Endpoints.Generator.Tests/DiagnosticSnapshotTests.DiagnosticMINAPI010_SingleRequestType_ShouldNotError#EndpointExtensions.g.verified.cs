@@ -20,7 +20,6 @@ public static class EndpointExtensions
 {
 	public static IHostApplicationBuilder AddEndpoints(this IHostApplicationBuilder builder)
 	{
-		builder.Services.AddScoped<global::TestNamespace.SingleRequestTypeEndpoint>();
 
 		return builder;
 	}
@@ -31,8 +30,7 @@ public static class EndpointExtensions
 		RouteHandlerBuilder post_Items_0 = app
 			.MapPost("/api/items", static (
 				[FromBody(Name = "request")] global::TestNamespace.CreateRequest request,
-				[FromServices] global::TestNamespace.SingleRequestTypeEndpoint endpoint,
-				CancellationToken ct) => endpoint.Handle(request, ct))
+				CancellationToken ct) => new global::TestNamespace.SingleRequestTypeEndpoint().Handle(request, ct))
 			.WithTags("Items");
 
 		global::TestNamespace.SingleRequestTypeEndpoint.Configure(post_Items_0);
