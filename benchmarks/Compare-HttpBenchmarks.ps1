@@ -89,8 +89,8 @@ if ($base.Runtime -ne $head.Runtime) { throw 'Runtimes must match.' }
 $culture = [Globalization.CultureInfo]::InvariantCulture
 
 function Format-Comparison([string] $Metric) {
-	'| Scenario | Source generator (master) | Standard Minimal (master) | Source generator (PR) | Standard Minimal (PR) | Source generator PR vs Master % difference | Source generator PR vs Standard Minimal PR % difference |'
-	'|---|---:|---:|---:|---:|---:|---:|'
+	'| Scenario | Source generator (master) | Standard Minimal (master) | Source generator (PR) | Standard Minimal (PR) | Source generator PR vs master | Standard PR vs master | Standard PR vs Source generator PR |'
+	'|---|---:|---:|---:|---:|---:|---:|---:|'
 	foreach ($case in $cases.Keys) {
 		$digits = if ($Metric -eq 'Time') { 3 } else { 0 }
 		$values = foreach ($revision in $base, $head) {
@@ -100,11 +100,17 @@ function Format-Comparison([string] $Metric) {
 			}
 		}
 		$cells = $values | ForEach-Object { $_.ToString("N$digits", $culture) }
-		foreach ($reference in 0,3) {
-			$cells += Format-Percent (100 * ($values[2] / $values[$reference] - 1))
-		}
+		$masterGenerator, $masterStandard, $prGenerator, $prStandard = $values
+		$cells += Format-Change $prGenerator $masterGenerator
+		$cells += Format-Change $prStandard $masterStandard
+		$cells += Format-Change $prStandard $prGenerator
 		"| $($cases[$case]) | $($cells -join ' | ') |"
 	}
+}
+
+function Format-Change([double] $Current, [double] $Baseline) {
+	if ($Baseline -eq 0) { return 'n/a' }
+	Format-Percent (100 * ($Current / $Baseline - 1))
 }
 
 function Format-Percent([double] $Value) {
@@ -136,7 +142,7 @@ $summary = @(
 	''
 	'Generator vs Standard uses paired batches. Each cell shows the median and range of four launch differences. Mixed means the range includes zero. Positive means slower. The unchanged Standard control helps identify drift between revisions.'
 	''
-	'| Scenario | Master generator vs Standard | PR generator vs Standard | PR vs master generator | PR vs master Standard |'
+	'| Scenario | Master generator vs Standard | PR generator vs Standard | Source generator PR vs master | Standard PR vs master |'
 	'|---|---:|---:|---:|---:|'
 	foreach ($case in $cases.Keys) {
 		$changes = foreach ($property in 'GeneratorTime','StandardTime') {
