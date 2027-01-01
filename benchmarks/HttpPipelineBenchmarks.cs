@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using BenchmarkDotNet.Attributes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
@@ -7,19 +8,25 @@ using Microsoft.Extensions.Logging;
 
 namespace MinimalApi.Endpoints.Benchmarks;
 
-/// <summary>
-/// Measures equivalent HTTP requests through the ASP.NET Core pipeline, without network transport.
-/// </summary>
 [MemoryDiagnoser]
-[BenchmarkCategory("Http")]
-[GroupBenchmarksBy(BenchmarkDotNet.Configs.BenchmarkLogicalGroupRule.ByCategory)]
-[CategoriesColumn]
 public class HttpPipelineBenchmarks
 {
+	public enum Scenario
+	{
+		PlainText, Scoped, ThreeServices, FiveServices, Keyed, RouteQuery,
+		JsonPost, AsyncScoped, ValidationPass, ValidationFail
+	}
+
+	[ParamsAllValues]
+	public Scenario Case { get; set; }
+
 	WebApplication standard = null!;
 	WebApplication generated = null!;
 	HttpClient standardClient = null!;
 	HttpClient generatedClient = null!;
+	string path = null!;
+	string? body;
+	HttpStatusCode expected;
 
 	[GlobalSetup]
 	public async Task Setup()
@@ -31,18 +38,41 @@ public class HttpPipelineBenchmarks
 		standardClient = standard.GetTestClient();
 		generatedClient = generated.GetTestClient();
 
+		(string url, string? payload, string result) = Case switch
+		{
+			Scenario.PlainText => ("/ping", null, "pong"),
+			Scenario.Scoped => ("/scoped", null, "10"),
+			Scenario.ThreeServices => ("/three", null, "42"),
+			Scenario.FiveServices => ("/five", null, "64"),
+			Scenario.Keyed => ("/keyed", null, "42"),
+			Scenario.RouteQuery => ("/items/40?offset=2", null, "42"),
+			Scenario.JsonPost => ("/calculate", """{"left":20,"right":22}""", """{"sum":42}"""),
+			Scenario.AsyncScoped => ("/async", null, "10"),
+			Scenario.ValidationPass => ("/orders", """{"quantity":42}""", "42"),
+			Scenario.ValidationFail => ("/orders", """{"quantity":0}""", "Positive quantity required"),
+			_ => throw new ArgumentOutOfRangeException(nameof(Case))
+		};
+		path = url;
+		body = payload;
+		expected = Case == Scenario.ValidationFail ? HttpStatusCode.BadRequest : HttpStatusCode.OK;
+		string mediaType = Case switch
+		{
+			Scenario.PlainText => "text/plain",
+			Scenario.ValidationFail => "application/problem+json",
+			_ => "application/json"
+		};
+
 		foreach (HttpClient client in new[] { standardClient, generatedClient })
 		{
-			using HttpResponseMessage ping = await client.GetAsync("/ping");
-			using HttpResponseMessage calculation = await Post(client);
-			if (ping.StatusCode != HttpStatusCode.OK || calculation.StatusCode != HttpStatusCode.OK ||
-				ping.Content.Headers.ContentType?.MediaType != "text/plain" ||
-				calculation.Content.Headers.ContentType?.MediaType != "application/json" ||
-				await ping.Content.ReadAsStringAsync() != "pong" ||
-				await calculation.Content.ReadAsStringAsync() != """{"sum":42}""")
+			using HttpResponseMessage response = await Send(client);
+			string content = await response.Content.ReadAsStringAsync();
+			if (Case == Scenario.ValidationFail)
 			{
-				throw new InvalidOperationException("Unexpected response from benchmark API.");
+				using JsonDocument problem = JsonDocument.Parse(content);
+				content = problem.RootElement.GetProperty("errors").GetProperty("Quantity")[0].GetString()!;
 			}
+			if (response.StatusCode != expected || response.Content.Headers.ContentType?.MediaType != mediaType || content != result)
+				throw new InvalidOperationException($"Unexpected response for {Case}: {response.StatusCode} {content}");
 		}
 	}
 
@@ -52,38 +82,26 @@ public class HttpPipelineBenchmarks
 		builder.Logging.ClearProviders();
 	}
 
-	[Benchmark(Baseline = true), BenchmarkCategory("GET")]
-	public async Task Standard_Get()
+	[Benchmark(Baseline = true)]
+	public Task Standard() => Measure(standardClient);
+
+	[Benchmark]
+	public Task SourceGenerator() => Measure(generatedClient);
+
+	async Task Measure(HttpClient client)
 	{
-		using HttpResponseMessage response = await standardClient.GetAsync("/ping");
-		response.EnsureSuccessStatusCode();
+		using HttpResponseMessage response = await Send(client);
+		if (response.StatusCode != expected)
+			throw new InvalidOperationException($"Unexpected status for {Case}: {response.StatusCode}");
 	}
 
-	[Benchmark, BenchmarkCategory("GET")]
-	public async Task Generated_Get()
-	{
-		using HttpResponseMessage response = await generatedClient.GetAsync("/ping");
-		response.EnsureSuccessStatusCode();
-	}
+	Task<HttpResponseMessage> Send(HttpClient client) =>
+		body is null ? client.GetAsync(path) : Post(client, body);
 
-	[Benchmark(Baseline = true), BenchmarkCategory("POST")]
-	public async Task Standard_Post()
+	async Task<HttpResponseMessage> Post(HttpClient client, string payload)
 	{
-		using HttpResponseMessage response = await Post(standardClient);
-		response.EnsureSuccessStatusCode();
-	}
-
-	[Benchmark, BenchmarkCategory("POST")]
-	public async Task Generated_Post()
-	{
-		using HttpResponseMessage response = await Post(generatedClient);
-		response.EnsureSuccessStatusCode();
-	}
-
-	static async Task<HttpResponseMessage> Post(HttpClient client)
-	{
-		using StringContent content = new("""{"left":20,"right":22}""", Encoding.UTF8, "application/json");
-		return await client.PostAsync("/calculate", content);
+		using StringContent content = new(payload, Encoding.UTF8, "application/json");
+		return await client.PostAsync(path, content);
 	}
 
 	[GlobalCleanup]

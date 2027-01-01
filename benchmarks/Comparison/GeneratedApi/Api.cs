@@ -12,7 +12,7 @@ public static class Api
 			ApplicationName = typeof(Api).Assembly.GetName().Name
 		});
 		configure?.Invoke(builder);
-		builder.Services.AddScoped<Calculator>();
+		builder.Services.AddWorkload();
 		builder.AddEndpoints();
 
 		WebApplication app = builder.Build();

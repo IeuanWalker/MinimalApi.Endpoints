@@ -1,0 +1,92 @@
+name: HTTP benchmarks
+
+on:
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: http-benchmarks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmarks:
+    name: Source generator vs standard (${{ matrix.framework }})
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      GIT_CONFIG_COUNT: 1
+      GIT_CONFIG_KEY_0: core.longpaths
+      GIT_CONFIG_VALUE_0: 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [ net10.0, net11.0 ]
+
+    steps:
+      - name: Check out PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          path: pr
+
+      - name: Check out PR base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || 'master' }}
+          persist-credentials: false
+          path: base
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.100
+
+      - name: Use the PR benchmark harness for both commits
+        shell: pwsh
+        run: |
+          # The base may predate this benchmark project. Use the same fixtures
+          # and settings in both builds to isolate changes in the library.
+          if (Test-Path base/benchmarks) { Remove-Item -Recurse -Force base/benchmarks }
+          Copy-Item -Recurse pr/benchmarks base/benchmarks
+
+      - name: Build both revisions
+        shell: pwsh
+        run: |
+          foreach ($revision in @('base', 'pr')) {
+            dotnet build "$revision/benchmarks/EndpointBenchmarks.csproj" -c Release -f ${{ matrix.framework }}
+            if ($LASTEXITCODE -ne 0) { throw "Build failed for $revision" }
+          }
+
+      - name: Measure HTTP requests sequentially
+        shell: pwsh
+        run: |
+          foreach ($revision in @('base', 'pr')) {
+            $artifacts = Join-Path $env:GITHUB_WORKSPACE "http-results/$revision"
+            Push-Location $revision
+            try {
+              dotnet run -c Release -f ${{ matrix.framework }} --no-build --project benchmarks -- --filter '*HttpPipelineBenchmarks*' --job Short --inProcess --warmupCount 8 --iterationCount 12 --invocationCount 8192 --exporters json --artifacts $artifacts
+              if ($LASTEXITCODE -ne 0) { throw "HTTP benchmarks failed for $revision" }
+            }
+            finally { Pop-Location }
+          }
+
+      - name: Compare source generator and standard Minimal APIs
+        shell: pwsh
+        run: |
+          & ./pr/benchmarks/Compare-HttpBenchmarks.ps1 -BasePath http-results/base/results -PullRequestPath http-results/pr/results -Framework ${{ matrix.framework }} -BaseRevision (git -C base rev-parse HEAD) -HeadRevision (git -C pr rev-parse HEAD) -OutputPath http-results/comparison.md
+          Get-Content http-results/comparison.md -Raw | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Upload HTTP reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: http-benchmarks-${{ matrix.framework }}
+          path: http-results/
+          if-no-files-found: warn
