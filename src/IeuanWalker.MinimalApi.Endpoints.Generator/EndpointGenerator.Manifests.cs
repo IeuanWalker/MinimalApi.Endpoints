@@ -194,7 +194,7 @@ public partial class EndpointGenerator
 		return included;
 	}
 
-	static ImmutableArray<TypeInfo?> ReadManifests(Compilation compilation, CancellationToken ct)
+	static ImmutableArray<TypeInfo> ReadManifests(Compilation compilation, CancellationToken ct)
 	{
 		INamedTypeSymbol? manifest = compilation.GetTypeByMetadataName(manifestName);
 		if (manifest is null)
@@ -204,7 +204,7 @@ public partial class EndpointGenerator
 
 		// Assembly attributes work for both in-memory project references and compiled DLLs.
 		// Reading them avoids walking every namespace and type in each referenced assembly.
-		ImmutableArray<TypeInfo?>.Builder result = ImmutableArray.CreateBuilder<TypeInfo?>();
+		ImmutableArray<TypeInfo>.Builder result = ImmutableArray.CreateBuilder<TypeInfo>();
 		Dictionary<IAssemblySymbol, CachableLocation> pendingIncludes = GetIncludedAssemblies(compilation, ct);
 		HashSet<ISymbol> seen = new(SymbolEqualityComparer.Default);
 		HashSet<ISymbol> markedModels = new(SymbolEqualityComparer.Default);

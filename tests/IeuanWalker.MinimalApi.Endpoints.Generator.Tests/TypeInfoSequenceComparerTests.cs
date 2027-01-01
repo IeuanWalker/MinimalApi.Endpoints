@@ -12,8 +12,8 @@ public class TypeInfoSequenceComparerTests
 	[Fact]
 	public void IndependentlyAllocatedMetadataAndDiagnosticsCompareByValue()
 	{
-		ImmutableArray<TypeInfo?> first = Metadata();
-		ImmutableArray<TypeInfo?> second = Metadata();
+		ImmutableArray<TypeInfo> first = Metadata();
+		ImmutableArray<TypeInfo> second = Metadata();
 
 		comparer.Equals(first, second).ShouldBeTrue();
 		comparer.GetHashCode(first).ShouldBe(comparer.GetHashCode(second));
@@ -22,9 +22,20 @@ public class TypeInfoSequenceComparerTests
 	}
 
 	[Fact]
+	public void EmissionIgnoresMovedLocationsAndDiagnosticArgumentsButTracksBindingChanges()
+	{
+		TypeInfoSequenceComparer emission = TypeInfoSequenceComparer.ForEmission;
+		ImmutableArray<TypeInfo> original = Metadata();
+		ImmutableArray<TypeInfo> moved = Metadata(path: "Moved.cs", version: 3);
+		emission.Equals(original, moved).ShouldBeTrue();
+		emission.GetHashCode(original).ShouldBe(emission.GetHashCode(moved));
+		emission.Equals(original, Metadata(bindingName: "other")).ShouldBeFalse();
+	}
+
+	[Fact]
 	public void ChangesToRegistrationOrDiagnosticInputsInvalidateTheSequence()
 	{
-		ImmutableArray<TypeInfo?> original = Metadata();
+		ImmutableArray<TypeInfo> original = Metadata();
 		comparer.Equals(original, Metadata(bindingName: "other")).ShouldBeFalse();
 		comparer.Equals(original, Metadata(nullable: false)).ShouldBeFalse();
 		comparer.Equals(original, Metadata(markedModel: "Other")).ShouldBeFalse();
@@ -35,14 +46,14 @@ public class TypeInfoSequenceComparerTests
 		comparer.Equals(original, Metadata(path: "Other.cs")).ShouldBeFalse();
 	}
 
-	static ImmutableArray<TypeInfo?> Metadata(string bindingName = "id", bool nullable = true,
+	static ImmutableArray<TypeInfo> Metadata(string bindingName = "id", bool nullable = true,
 		string markedModel = "Model", string groupTags = "Tags", string assembly = "Feature",
 		string abstractModel = "Model", int version = 2, string path = "Host.cs")
 	{
 		CachableLocation location = CachableLocation.FromLocation(Location.Create(path, default, new LinePositionSpan()));
 		return [
 			new EndpointInfo("Endpoint", HttpVerb.Get, "/get", "Get", "Tags", "Group", "Model",
-				(RequestBindingTypeEnum.FromQuery, bindingName), false, "Response", default, [], nullable),
+				(RequestBindingTypeEnum.FromQuery, bindingName), false, "Response", location, [], nullable),
 			new InternalValidatorModelInfo(markedModel),
 			new EndpointGroupInfo("Group", "/group", "GroupName", groupTags, default, []),
 			new ValidatorInfo("Validator", "Model", assembly, default, []),
