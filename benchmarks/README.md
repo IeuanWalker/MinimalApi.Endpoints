@@ -22,6 +22,8 @@ These results isolate delegate and task overhead. They don't include routing, de
 
 ## HTTP pipeline comparison
 
+[See the measured results for master and the PR](Comparison/Results.md) on .NET 10 and .NET 11.
+
 [Source generator](Comparison/GeneratedApi) uses this checkout's library and analyzer. [Standard](Comparison/StandardApi) maps inline Minimal API handlers without referencing the endpoint library. Both apps compile the same [workload](Comparison/Workload.cs) under distinct namespaces to keep the linked types unambiguous.
 
 | Scenario | What runs |

@@ -50,7 +50,26 @@ Disposable endpoints and constructors with optional parameters retain scoped act
 | MINAPI021 | Make dependency types accessible and reference their assemblies from the host. |
 | MINAPI014 | Resolve conflicting type names across assemblies. |
 
-See the [HTTP benchmarks](benchmarks/README.md#http-pipeline-comparison) for a reproducible comparison with inline Minimal APIs.
+## HTTP performance
+
+In a local .NET 10 and 11 comparison, the source generator allocated within 59 bytes per request of standard Minimal APIs across ten scenarios. Direct construction saved about 1.2 KB per request for route and query binding compared with the previous scoped endpoint implementation. Timing varied across runs and scenarios, with no consistent speedup.
+
+The table shows managed bytes per request for the direct construction benchmark, including HttpClient and TestServer. Standard uses inline Minimal APIs.
+
+| Scenario | .NET 10 Source generator | .NET 10 Standard | .NET 11 Source generator | .NET 11 Standard |
+|---|---:|---:|---:|---:|
+| GET plain text | 8,097 | 8,096 | 9,618 | 9,617 |
+| GET 1 scoped service | 8,753 | 8,754 | 10,350 | 10,330 |
+| GET 3 mixed services | 8,809 | 8,770 | 10,343 | 10,331 |
+| GET 5 mixed services | 8,836 | 8,777 | 10,350 | 10,331 |
+| GET keyed singleton | 8,538 | 8,538 | 10,131 | 10,087 |
+| GET route + query | 8,873 | 8,874 | 10,497 | 10,466 |
+| POST JSON + scoped service | 11,557 | 11,560 | 13,238 | 13,207 |
+| GET async + scoped service | 9,043 | 9,043 | 10,625 | 10,625 |
+| POST validation, valid | 12,086 | 12,083 | 13,778 | 13,754 |
+| POST validation, rejected | 14,419 | 14,418 | 16,183 | 16,161 |
+
+See the [four-way comparison](benchmarks/Comparison/Results.md) for timings, uncertainty, allocations on master and measurement limits. The [benchmark instructions](benchmarks/README.md#http-pipeline-comparison) explain how to reproduce the results.
 
 ## Full access to configure your endpoints
 You have complete access to the `RouteHandlerBuilder`, so you can configure endpoints exactly like standard Minimal APIs:
