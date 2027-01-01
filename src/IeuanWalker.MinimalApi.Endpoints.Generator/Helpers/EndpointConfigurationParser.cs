@@ -61,26 +61,26 @@ sealed class EndpointConfigurationParser
 		"'{0}' requires a compile-time constant string so the generator can emit the correct route or binding name",
 		"MinimalApiEndpoints", DiagnosticSeverity.Error, true);
 
-	readonly SemanticModel model;
-	readonly CancellationToken ct;
-	readonly MethodDeclarationSyntax? configure;
-	readonly List<InvocationExpressionSyntax> verbs = [];
-	readonly List<InvocationExpressionSyntax> mappings = [];
-	readonly List<InvocationExpressionSyntax> groups = [];
-	readonly List<InvocationExpressionSyntax> bindings = [];
+	readonly SemanticModel _model;
+	readonly CancellationToken _ct;
+	readonly MethodDeclarationSyntax? _configure;
+	readonly List<InvocationExpressionSyntax> _verbs = [];
+	readonly List<InvocationExpressionSyntax> _mappings = [];
+	readonly List<InvocationExpressionSyntax> _groups = [];
+	readonly List<InvocationExpressionSyntax> _bindings = [];
 
 	public string? WithName { get; }
 	public string? WithTags { get; }
 	public bool DisableValidation { get; }
-	public bool HasGroup => groups.Count > 0;
+	public bool HasGroup => _groups.Count > 0;
 
 	public EndpointConfigurationParser(TypeDeclarationSyntax declaration, SemanticModel model, CancellationToken ct = default)
 	{
-		this.ct = ct;
-		configure = declaration.Members.GetConfigureMethod(model);
+		this._ct = ct;
+		_configure = declaration.Members.GetConfigureMethod(model);
 		// The syntax provider visits declarations with a base list. Configure can live in a
 		// different partial file, where constants and aliases need that file's semantic model.
-		if (configure is null && declaration.Modifiers.Any(SyntaxKind.PartialKeyword) &&
+		if (_configure is null && declaration.Modifiers.Any(SyntaxKind.PartialKeyword) &&
 			model.GetDeclaredSymbol(declaration, ct) is INamedTypeSymbol type)
 		{
 			foreach (SyntaxReference part in type.DeclaringSyntaxReferences)
@@ -90,7 +90,7 @@ sealed class EndpointConfigurationParser
 					SemanticModel otherModel = model.Compilation.GetSemanticModel(other.SyntaxTree);
 					if (other.Members.GetConfigureMethod(otherModel) is { } method)
 					{
-						configure = method;
+						_configure = method;
 						model = otherModel;
 						break;
 					}
@@ -98,13 +98,13 @@ sealed class EndpointConfigurationParser
 			}
 		}
 
-		this.model = model;
-		if (configure is null)
+		this._model = model;
+		if (_configure is null)
 		{
 			return;
 		}
 
-		foreach (InvocationExpressionSyntax call in configure.DescendantNodes().OfType<InvocationExpressionSyntax>())
+		foreach (InvocationExpressionSyntax call in _configure.DescendantNodes().OfType<InvocationExpressionSyntax>())
 		{
 			if (call.Expression is not MemberAccessExpressionSyntax member)
 			{
@@ -115,17 +115,17 @@ sealed class EndpointConfigurationParser
 			switch (name)
 			{
 				case "Get" or "Post" or "Put" or "Patch" or "Delete" when IsMarker(call, "MapEndpointExtensions"):
-					verbs.Add(call);
+					_verbs.Add(call);
 					break;
 				case "MapGroup" when IsAspNetCall(call):
-					mappings.Add(call);
+					_mappings.Add(call);
 					break;
 				case "Group" when IsMarker(call, "EndpointGroupExtensions"):
-					groups.Add(call);
+					_groups.Add(call);
 					break;
 				case "RequestFromBody" or "RequestFromHeader" or "RequestFromQuery" or "RequestFromForm" or
 					"RequestFromRoute" or "RequestAsParameters" when IsMarker(call, "RequestBindingTypeExtensions"):
-					bindings.Add(call);
+					_bindings.Add(call);
 					break;
 				case "DisableValidation" when IsAspNetCall(call):
 					DisableValidation = true;
@@ -143,7 +143,7 @@ sealed class EndpointConfigurationParser
 	// Ignore unrelated methods with the same names. Allow incomplete syntax while editing.
 	bool IsMarker(InvocationExpressionSyntax call, string owner)
 	{
-		if (model.GetSymbolInfo(call, ct).Symbol is not IMethodSymbol method)
+		if (_model.GetSymbolInfo(call, _ct).Symbol is not IMethodSymbol method)
 		{
 			return true;
 		}
@@ -158,28 +158,28 @@ sealed class EndpointConfigurationParser
 	}
 
 	bool IsAspNetCall(InvocationExpressionSyntax call) =>
-		model.GetSymbolInfo(call, ct).Symbol is not IMethodSymbol method ||
+		_model.GetSymbolInfo(call, _ct).Symbol is not IMethodSymbol method ||
 		method.ContainingAssembly.Name.StartsWith("Microsoft.AspNetCore.", StringComparison.Ordinal);
 
 	public (HttpVerb verb, string pattern)? GetVerbAndPattern(string typeName, List<DiagnosticInfo> diagnostics)
 	{
-		if (configure is null)
+		if (_configure is null)
 		{
 			return null;
 		}
 
-		if (verbs.Count == 0)
+		if (_verbs.Count == 0)
 		{
-			Report(diagnostics, noHttpVerbDescriptor, configure.Identifier.GetLocation(), typeName);
+			Report(diagnostics, noHttpVerbDescriptor, _configure.Identifier.GetLocation(), typeName);
 			return null;
 		}
 
-		if (ReportDuplicates(verbs, multipleHttpVerbsDescriptor, diagnostics))
+		if (ReportDuplicates(_verbs, multipleHttpVerbsDescriptor, diagnostics))
 		{
 			return null;
 		}
 
-		InvocationExpressionSyntax call = verbs[0];
+		InvocationExpressionSyntax call = _verbs[0];
 		HttpVerb verb = MethodName(call) switch
 		{
 			"Get" => HttpVerb.Get,
@@ -195,33 +195,33 @@ sealed class EndpointConfigurationParser
 
 	public string? GetPatternFromEndpointGroup(string typeName, List<DiagnosticInfo> diagnostics)
 	{
-		if (configure is null)
+		if (_configure is null)
 		{
 			return null;
 		}
 
-		if (mappings.Count == 0)
+		if (_mappings.Count == 0)
 		{
-			Report(diagnostics, noMapGroupDescriptor, configure.Identifier.GetLocation(), typeName);
+			Report(diagnostics, noMapGroupDescriptor, _configure.Identifier.GetLocation(), typeName);
 			return null;
 		}
 
-		return ReportDuplicates(mappings, multipleMapGroupsDescriptor, diagnostics)
-			? null : ReadString(mappings[0], diagnostics);
+		return ReportDuplicates(_mappings, multipleMapGroupsDescriptor, diagnostics)
+			? null : ReadString(_mappings[0], diagnostics);
 	}
 
 	public string? GetGroup(INamedTypeSymbol? groupInterface, List<DiagnosticInfo> diagnostics)
 	{
-		if (groupInterface is null || groups.Count == 0 || ReportDuplicates(groups, multipleGroupCallsDescriptor, diagnostics))
+		if (groupInterface is null || _groups.Count == 0 || ReportDuplicates(_groups, multipleGroupCallsDescriptor, diagnostics))
 		{
 			return null;
 		}
 
 		// Keep the group identity even if its Configure method is invalid. The host resolves
 		// all groups after merging manifests and rejects missing groups before generating routes.
-		if (groups[0].Expression is MemberAccessExpressionSyntax { Name: GenericNameSyntax generic } &&
+		if (_groups[0].Expression is MemberAccessExpressionSyntax { Name: GenericNameSyntax generic } &&
 			generic.TypeArgumentList.Arguments.Count == 1 &&
-			model.GetTypeInfo(generic.TypeArgumentList.Arguments[0], ct).Type is INamedTypeSymbol group &&
+			_model.GetTypeInfo(generic.TypeArgumentList.Arguments[0], _ct).Type is INamedTypeSymbol group &&
 			group.AllInterfaces.Contains(groupInterface, SymbolEqualityComparer.Default))
 		{
 			return group.ToDisplayString();
@@ -232,12 +232,12 @@ sealed class EndpointConfigurationParser
 
 	public (RequestBindingTypeEnum requestType, string? name)? GetRequestTypeAndName(List<DiagnosticInfo> diagnostics)
 	{
-		if (bindings.Count == 0 || ReportDuplicates(bindings, multipleRequestTypeMethodsDescriptor, diagnostics))
+		if (_bindings.Count == 0 || ReportDuplicates(_bindings, multipleRequestTypeMethodsDescriptor, diagnostics))
 		{
 			return null;
 		}
 
-		InvocationExpressionSyntax call = bindings[0];
+		InvocationExpressionSyntax call = _bindings[0];
 		RequestBindingTypeEnum binding = MethodName(call) switch
 		{
 			"RequestFromBody" => RequestBindingTypeEnum.FromBody,
@@ -265,14 +265,14 @@ sealed class EndpointConfigurationParser
 			return literal.Token.ValueText;
 		}
 
-		Optional<object?> constant = model.GetConstantValue(expression, ct);
+		Optional<object?> constant = _model.GetConstantValue(expression, _ct);
 		if (constant.HasValue)
 		{
 			return constant.Value as string;
 		}
 
 		// String.Empty is a static readonly field, not a const.
-		if (model.GetSymbolInfo(expression, ct).Symbol is IFieldSymbol { Name: "Empty", ContainingType.SpecialType: SpecialType.System_String })
+		if (_model.GetSymbolInfo(expression, _ct).Symbol is IFieldSymbol { Name: "Empty", ContainingType.SpecialType: SpecialType.System_String })
 		{
 			return string.Empty;
 		}

@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using IeuanWalker.MinimalApi.Endpoints;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.AspNetCore.TestHost;
@@ -92,7 +91,7 @@ public class AuthenticatedOutputCachingTests
 		WebApplication app = builder.Build();
 		app.UseRouting();
 		app.UseOutputCache();
-		app.MapMethods("/cache", ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], (HttpContext context) =>
+		app.MapMethods("/cache", ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], context =>
 		{
 			context.Response.Headers["X-Invocation"] = Guid.NewGuid().ToString();
 			if (scenario == "status")

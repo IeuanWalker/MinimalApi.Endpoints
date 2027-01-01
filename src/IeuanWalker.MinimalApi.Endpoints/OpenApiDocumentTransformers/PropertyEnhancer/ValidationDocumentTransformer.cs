@@ -295,7 +295,7 @@ sealed partial class ValidationDocumentTransformer : IOpenApiDocumentTransformer
 		Dictionary<Type, ILookup<string, ValidationRule>> rulesByType = [];
 		foreach ((IList<IOpenApiParameter> parameters, Type? requestType) in EndpointRequestTypeMapper.GetParameterGroups(document, context))
 		{
-			if (requestType is null || !allValidationRules.TryGetValue(requestType, out var validationInfo) || validationInfo.rules.Count == 0)
+			if (requestType is null || !allValidationRules.TryGetValue(requestType, out (List<ValidationRule> rules, bool appendRulesToPropertyDescription) validationInfo) || validationInfo.rules.Count == 0)
 			{
 				continue;
 			}

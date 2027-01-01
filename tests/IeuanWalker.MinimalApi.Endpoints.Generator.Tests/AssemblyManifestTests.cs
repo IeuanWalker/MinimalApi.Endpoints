@@ -695,7 +695,7 @@ public class AssemblyManifestTests
 	public void TestHostReferencingApiWithoutOptInDoesNotWarnAboutApiGroups()
 	{
 		MetadataReference api = CompileLibrary("Api", FeatureWithValidator("public"));
-		var host = Generate("Host", "", api);
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", "", api);
 
 		host.Driver.GetRunResult().Diagnostics.ShouldNotContain(d => d.Id == "MINAPI006");
 		host.Extensions!.ShouldNotContain("Contracts.Create");
@@ -705,7 +705,7 @@ public class AssemblyManifestTests
 	public void HostWithOnlyLocalGroupWarnsForUnusedLocalAndSharedGroups()
 	{
 		MetadataReference api = CompileLibrary("Api", FeatureWithValidator("public"));
-		var host = Generate("Host", """
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", """
 			namespace Tests;
 			public class LocalGroup : IEndpointGroup
 			{
@@ -713,7 +713,7 @@ public class AssemblyManifestTests
 			}
 			""", api);
 
-		string[] warnings = host.Driver.GetRunResult().Diagnostics.Where(d => d.Id == "MINAPI006").Select(d => d.GetMessage()).ToArray();
+		string[] warnings = [.. host.Driver.GetRunResult().Diagnostics.Where(d => d.Id == "MINAPI006").Select(d => d.GetMessage())];
 		warnings.Length.ShouldBe(2);
 		warnings.ShouldContain(message => message.Contains("Tests.LocalGroup"));
 		warnings.ShouldContain(message => message.Contains("Contracts.BookingGroup"));
@@ -732,7 +732,7 @@ public class AssemblyManifestTests
 				public static RouteGroupBuilder Configure(WebApplication app) => app.MapGroup("/unused");
 			}
 			""");
-		var host = includeFeature
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = includeFeature
 			? Generate("Host", includeBookings, contracts, CompileLibrary("Bookings", feature, contracts))
 			: Generate("Host", feature, contracts);
 
