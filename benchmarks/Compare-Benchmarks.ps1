@@ -1,10 +1,10 @@
 [CmdletBinding()]
 param(
-	[Parameter(Mandatory)] [string] $BasePath,
+	[string] $BasePath,
 	[Parameter(Mandatory)] [string] $PullRequestPath,
 	[Parameter(Mandatory)] [string] $OutputPath,
 	[Parameter(Mandatory)] [string] $Framework,
-	[Parameter(Mandatory)] [string] $BaseRevision,
+	[string] $BaseRevision,
 	[Parameter(Mandatory)] [string] $PullRequestRevision
 )
 
@@ -12,13 +12,15 @@ $ErrorActionPreference = 'Stop'
 
 function Read-BenchmarkResults([string] $Path) {
 	$files = @(Get-ChildItem -LiteralPath $Path -Filter '*-report-full-compressed.json')
-	if ($files.Count -ne 2) {
-		throw "Expected two benchmark reports in $Path, found $($files.Count)."
+	if ($files.Count -ne 4) {
+		throw "Expected four benchmark reports in $Path, found $($files.Count)."
 	}
 
 	$results = @{}
 	foreach ($file in $files) {
-		$expected = if ($file.Name -like '*GeneratorBenchmarks*') { 12 }
+		$expected = if ($file.Name -like '*GeneratorBenchmarks*') { if ($env:BENCHMARK_FULL -eq 'true') { 12 } else { 6 } }
+			elseif ($file.Name -like '*ScenarioBenchmarks*') { 16 }
+			elseif ($file.Name -like '*StartupBenchmarks*') { if ($env:BENCHMARK_FULL -eq 'true') { 21 } else { 14 } }
 			elseif ($file.Name -like '*RuntimeHandlerBenchmarks*') { 12 }
 			else { throw "Unexpected benchmark report $($file.Name)." }
 
@@ -38,8 +40,24 @@ function Read-BenchmarkResults([string] $Path) {
 	return $results
 }
 
-$base = Read-BenchmarkResults $BasePath
 $head = Read-BenchmarkResults $PullRequestPath
+if (!$BasePath) {
+	$lines = @(
+		"## Full benchmark results ($Framework)"
+		"Revision $PullRequestRevision"
+		''
+		'| Method | Parameters | Time (ns) | Bytes/op |'
+		'|---|---|---:|---:|'
+		foreach ($key in @($head.Keys | Sort-Object)) {
+			$b = $head[$key]
+			"| $($b.Type).$($b.Method) | $($b.Parameters) | $([math]::Round($b.Statistics.Mean,2)) | $($b.Memory.BytesAllocatedPerOperation) |"
+		}
+	)
+	$lines | Set-Content -LiteralPath $OutputPath -Encoding utf8
+	return
+}
+
+$base = Read-BenchmarkResults $BasePath
 if ($base.Count -ne $head.Count -or @($base.Keys | Where-Object { !$head.ContainsKey($_) }).Count -ne 0) {
 	throw 'The base and PR benchmark cases do not match.'
 }
@@ -51,7 +69,7 @@ $lines.Add('')
 $lines.Add(("Base: {0}  |  PR: {1}" -f $BaseRevision, $PullRequestRevision))
 $lines.Add('')
 $lines.Add('Times are mean nanoseconds per operation. Positive changes are slower or allocate more.')
-$lines.Add('Short runs on hosted, in-process runners are indicative. Asynchronous allocation measurements may omit work on other threads.')
+$lines.Add('BenchmarkDotNet uses separate processes. Runner load can affect timing. Asynchronous allocation measurements may omit work on other threads.')
 $lines.Add('')
 $lines.Add('| Benchmark | Parameters | Base (ns) | PR (ns) | Time change | Base (B/op) | PR (B/op) | Allocation change |')
 $lines.Add('| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |')

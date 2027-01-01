@@ -34,6 +34,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<Compile Include="../../benchmarks/ManifestSources.cs" Link="Fixtures/ManifestSources.cs" />
 		<Using Include="Xunit" />
 		<Using Include="VerifyXunit" />
 	</ItemGroup>

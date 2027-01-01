@@ -14,7 +14,10 @@ static class Program
 [MemoryDiagnoser]
 public class GeneratorBenchmarks
 {
-	[Params(10, 100, 500, 1000)]
+	public static IEnumerable<int> Sizes => Environment.GetEnvironmentVariable("BENCHMARK_FULL") == "true"
+		? [10, 100, 500, 1000] : [10, 100];
+
+	[ParamsSource(nameof(Sizes))]
 	public int EndpointCount { get; set; }
 
 	CSharpCompilation original = null!;
