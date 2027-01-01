@@ -69,7 +69,72 @@ test('skips stale commits, already published runs and failed runs', async () => 
   run.conclusion='failure';
   await publish(args);
   run.conclusion='success';
-  previous.body='<!-- minimalapi-http-benchmarks:12.1 -->';
+  previous.body='<!-- minimalapi-benchmarks:abc -->\n\n<!-- suite:http:12.1 -->';
   await publish(args);
+  assert.deepEqual(calls,[]);
+});
+
+function samples(version, suite) {
+  if (suite === 'HTTP') return rows;
+  return Array.from({length:{Generator:22,Startup:14,Runtime:12}[suite]}, (_,i) => ({
+    Method:'Generate', Parameters:'Count=' + i, Time:[100,110], Bytes:[0,8]
+  }));
+}
+
+for (const first of ['http','pr']) {
+  test('collates both workflows when ' + first + ' finishes first and replaces a rerun', async () => {
+    const {args,calls,run,previous} = fixture();
+    args.reports = samples;
+    const other = first === 'http' ? 'pr' : 'http';
+    run.path = '.github/workflows/' + first + '-benchmarks.yml';
+    args.github.rest.issues.updateComment = async ({comment_id,body}) => {
+      assert.equal(comment_id,previous.id);
+      calls.push(body);
+    };
+    await publish(args);
+    previous.body = calls[0];
+    assert.ok(previous.body.includes('suite:' + first));
+    assert.ok(!previous.body.includes('suite:' + other));
+    calls.length=0;
+    run.path = '.github/workflows/' + other + '-benchmarks.yml';
+    run.run_number = 2;
+    await publish(args);
+    assert.equal(calls.length,1);
+    assert.match(calls[0],/Source generator vs standard Minimal APIs/);
+    assert.match(calls[0],/Generator, startup and runtime/);
+    assert.equal(calls[0].match(/<details>/g).length,4);
+    assert.match(calls[0],/110.00 \| 10.0% \| 0 \| 8 \| \+8 B/);
+    previous.body = calls[0];
+    calls.length=0;
+    await publish(args);
+    assert.equal(calls.length,0);
+    run.run_attempt++;
+    await publish(args);
+    assert.equal(calls[1],previous.id);
+    assert.ok(calls[0].includes('suite:' + first + ':11.1'));
+    assert.ok(calls[0].includes('suite:' + other + ':2.2'));
+  });
+}
+
+test('never carries results from a different commit or deletes a coverage comment', async () => {
+  const {args,calls,previous} = fixture();
+  previous.body='<!-- minimalapi-benchmarks:older -->\n\n<!-- suite:pr:4.1 -->\nold result';
+  args.github.paginate = async () => [previous,{...previous,id:5,body:'# Summary'}];
+  await publish(args);
+  assert.doesNotMatch(calls[0],/old result/);
+  assert.deepEqual(calls.slice(1),[1]);
+});
+
+test('rejects malformed benchmark data before modifying any comments', async () => {
+  const {args,run,calls} = fixture();
+  run.path = '.github/workflows/pr-benchmarks.yml';
+  for (const bad of [{Method:'@someone'}, {Parameters:'<html>'}, {Time:[0,1]}, {Bytes:[1,-1]}]) {
+    args.reports = (version,suite) => {
+      const data = samples(version,suite);
+      Object.assign(data[0],bad);
+      return data;
+    };
+    await assert.rejects(publish(args));
+  }
   assert.deepEqual(calls,[]);
 });

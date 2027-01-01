@@ -86,7 +86,7 @@ $lines.Add('')
 $lines.Add('| Benchmark | Parameters | Base (ns) | PR (ns) | Time change | Base (B/op) | PR (B/op) | Allocation change |')
 $lines.Add('| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |')
 
-foreach ($key in @($base.Keys | Sort-Object)) {
+$rows = foreach ($key in @($base.Keys | Sort-Object)) {
 	$a = $base[$key]
 	$b = $head[$key]
 	$baseMean = [double] $a.Statistics.Mean
@@ -97,6 +97,12 @@ foreach ($key in @($base.Keys | Sort-Object)) {
 	$allocationChange = if ($null -eq $baseBytes -or $null -eq $headBytes) { 'n/a' }
 		elseif ([double] $baseBytes -eq 0) { if ([double] $headBytes -eq 0) { '0 B' } else { '+' + $headBytes + ' B' } }
 		else { (([double] $headBytes / [double] $baseBytes - 1) * 100).ToString('+0.0;-0.0;0.0', $culture) + '%' }
+	[pscustomobject]@{
+		Method = $a.Method
+		Parameters = $a.Parameters
+		Time = @($baseMean, $headMean)
+		Bytes = @($baseBytes, $headBytes)
+	}
 	$name = "$($a.Type).$($a.Method)"
 	$parameters = if ($a.Parameters) { $a.Parameters -replace '\|', '\|' } else { '—' }
 	$lines.Add(('| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} |' -f
@@ -105,3 +111,7 @@ foreach ($key in @($base.Keys | Sort-Object)) {
 }
 
 $lines | Set-Content -LiteralPath $OutputPath -Encoding utf8
+if ($Suite -ne 'All' -and !$full) {
+	$summaryPath = [IO.Path]::ChangeExtension($OutputPath, 'json')
+	ConvertTo-Json -InputObject $rows -Depth 4 | Set-Content -LiteralPath $summaryPath -Encoding utf8
+}

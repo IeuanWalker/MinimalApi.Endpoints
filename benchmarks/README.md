@@ -33,7 +33,7 @@ The 1,000-endpoint group edit runs in both modes. Startup benchmarks use fresh h
 
 Full jobs run nightly, on master pushes and tags, and by manual dispatch. Manual runs on a branch compare against master. Single-revision jobs report the selected commit only. The workflow validates all reports, publishes a job summary and uploads raw measurements. Hosted-runner timings are indicative. No timing threshold blocks a PR.
 
-The separate [comment workflow](../.github/workflows/benchmark-comment.yml) runs on the default branch after successful HTTP benchmark PR runs once the HTTP suite is available. It renders only numeric measurements from both frameworks. It posts the replacement before deleting earlier marked GitHub Actions reports on the same PR.
+The [comment workflow](../.github/workflows/benchmark-comment.yml) runs from the default branch after a successful PR benchmarks or HTTP benchmarks run. The first completed workflow posts its results. The other adds its tables to the same comment for that commit. Each section includes .NET 10 and 11, with a link to the corresponding run. A successful rerun replaces the comment and preserves results from the other workflow for that commit. Failed and stale runs leave the report untouched. Code coverage has its own comment.
 
 ## Source generator
 

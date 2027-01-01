@@ -1,8 +1,8 @@
-name: Publish HTTP benchmark results
+name: Publish benchmark results
 
 on:
   workflow_run:
-    workflows: [HTTP benchmarks]
+    workflows: [HTTP benchmarks, PR benchmarks]
     types: [completed]
 
 permissions:
@@ -11,12 +11,12 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: http-comment-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+  group: benchmark-comment-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 
 jobs:
   comment:
-    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.path == '.github/workflows/http-benchmarks.yml'
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.path == '.github/workflows/http-benchmarks.yml' || github.event.workflow_run.path == '.github/workflows/pr-benchmarks.yml')
     runs-on: ubuntu-latest
     steps:
       # The write-capable job only runs code from the trusted default branch.
@@ -29,7 +29,7 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id }}
-          pattern: http-summary-net*
+          pattern: ${{ github.event.workflow_run.path == '.github/workflows/http-benchmarks.yml' && 'http-summary-net*' || 'pr-summary-net*' }}
           path: reports
       - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
