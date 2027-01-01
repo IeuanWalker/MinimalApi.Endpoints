@@ -54,20 +54,37 @@ Disposable endpoints and constructors with optional parameters retain scoped act
 
 In a local .NET 10 and 11 comparison, the source generator allocated within 59 bytes per request of standard Minimal APIs across ten scenarios. Direct construction saved about 1.2 KB per request for route and query binding compared with the previous scoped endpoint implementation. Timing varied across runs and scenarios, with no consistent speedup.
 
-The table shows managed bytes per request for the direct construction benchmark, including HttpClient and TestServer. Standard uses inline Minimal APIs.
+Each cell shows **mean time (µs) / managed allocation (bytes)** per request, including HttpClient and TestServer. The last column shows how many extra or fewer bytes the source generator allocated compared with standard Minimal APIs.
 
-| Scenario | .NET 10 Source generator | .NET 10 Standard | .NET 11 Source generator | .NET 11 Standard |
-|---|---:|---:|---:|---:|
-| GET plain text | 8,097 | 8,096 | 9,618 | 9,617 |
-| GET 1 scoped service | 8,753 | 8,754 | 10,350 | 10,330 |
-| GET 3 mixed services | 8,809 | 8,770 | 10,343 | 10,331 |
-| GET 5 mixed services | 8,836 | 8,777 | 10,350 | 10,331 |
-| GET keyed singleton | 8,538 | 8,538 | 10,131 | 10,087 |
-| GET route + query | 8,873 | 8,874 | 10,497 | 10,466 |
-| POST JSON + scoped service | 11,557 | 11,560 | 13,238 | 13,207 |
-| GET async + scoped service | 9,043 | 9,043 | 10,625 | 10,625 |
-| POST validation, valid | 12,086 | 12,083 | 13,778 | 13,754 |
-| POST validation, rejected | 14,419 | 14,418 | 16,183 | 16,161 |
+### .NET 10
+
+| Scenario | Source generator | Standard Minimal APIs | Allocation difference |
+|---|---:|---:|---:|
+| GET plain text | 7.04 µs / 8,097 B | 8.43 µs / 8,096 B | +1 B |
+| GET 1 scoped service | 7.85 µs / 8,753 B | 9.43 µs / 8,754 B | -1 B |
+| GET 3 mixed services | 7.70 µs / 8,809 B | 8.86 µs / 8,770 B | +39 B |
+| GET 5 mixed services | 8.91 µs / 8,836 B | 7.68 µs / 8,777 B | +59 B |
+| GET keyed singleton | 8.09 µs / 8,538 B | 7.71 µs / 8,538 B | 0 B |
+| GET route + query | 8.00 µs / 8,873 B | 8.13 µs / 8,874 B | -1 B |
+| POST JSON + scoped service | 25.00 µs / 11,557 B | 20.96 µs / 11,560 B | -3 B |
+| GET async + scoped service | 9.29 µs / 9,043 B | 8.53 µs / 9,043 B | 0 B |
+| POST validation, valid | 33.13 µs / 12,086 B | 35.42 µs / 12,083 B | +3 B |
+| POST validation, rejected | 41.34 µs / 14,419 B | 45.87 µs / 14,418 B | +1 B |
+
+### .NET 11
+
+| Scenario | Source generator | Standard Minimal APIs | Allocation difference |
+|---|---:|---:|---:|
+| GET plain text | 13.87 µs / 9,618 B | 17.94 µs / 9,617 B | +1 B |
+| GET 1 scoped service | 14.59 µs / 10,350 B | 20.59 µs / 10,330 B | +20 B |
+| GET 3 mixed services | 15.30 µs / 10,343 B | 15.17 µs / 10,331 B | +12 B |
+| GET 5 mixed services | 15.32 µs / 10,350 B | 14.02 µs / 10,331 B | +19 B |
+| GET keyed singleton | 14.51 µs / 10,131 B | 13.40 µs / 10,087 B | +44 B |
+| GET route + query | 16.93 µs / 10,497 B | 15.61 µs / 10,466 B | +31 B |
+| POST JSON + scoped service | 24.46 µs / 13,238 B | 23.17 µs / 13,207 B | +31 B |
+| GET async + scoped service | 15.87 µs / 10,625 B | 16.36 µs / 10,625 B | 0 B |
+| POST validation, valid | 25.68 µs / 13,778 B | 25.05 µs / 13,754 B | +24 B |
+| POST validation, rejected | 32.20 µs / 16,183 B | 31.53 µs / 16,161 B | +22 B |
 
 See the [four-way comparison](benchmarks/Comparison/Results.md) for timings, uncertainty, allocations on master and measurement limits. The [benchmark instructions](benchmarks/README.md#http-pipeline-comparison) explain how to reproduce the results.
 
