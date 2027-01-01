@@ -23,10 +23,10 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
 
     - name: Setup .NET 10 and 11
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: |
           10.0.x
@@ -42,7 +42,7 @@ jobs:
       run: dotnet test --no-build --verbosity normal --results-directory ./coverage --coverlet --coverlet-output-format cobertura --coverlet-include "[IeuanWalker.MinimalApi.Endpoints*]*" --coverlet-include "[ExampleApi]*" --coverlet-exclude-by-attribute Obsolete --coverlet-skip-auto-props
 
     - name: Code Coverage Report
-      uses: danielpalme/ReportGenerator-GitHub-Action@5.3.11
+      uses: danielpalme/ReportGenerator-GitHub-Action@v5.6.4
       with:
         reports: 'coverage/**/coverage.cobertura*.xml'
         targetdir: 'coveragereport'
@@ -57,7 +57,7 @@ jobs:
       shell: bash
 
     - name: Add Coverage PR Comment
-      uses: marocchino/sticky-pull-request-comment@v2
+      uses: marocchino/sticky-pull-request-comment@v4
       if: github.event_name == 'pull_request'
       with:
         recreate: true
@@ -78,7 +78,7 @@ jobs:
           exit 1
         }
 
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
         name: NuGet
         path: ${{ env.NUGET_PATH }}
