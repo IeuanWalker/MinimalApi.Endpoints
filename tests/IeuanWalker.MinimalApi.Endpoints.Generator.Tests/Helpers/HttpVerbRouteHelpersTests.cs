@@ -1,7 +1,4 @@
 using IeuanWalker.MinimalApi.Endpoints.Generator.Helpers;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace IeuanWalker.MinimalApi.Endpoints.Generator.Tests.Helpers;
 
@@ -28,11 +25,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -54,11 +51,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -79,11 +76,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -104,11 +101,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -134,11 +131,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -169,11 +166,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -196,11 +193,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -223,11 +220,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -251,15 +248,15 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
-		diagnostics.ShouldBeEmpty();
+		diagnostics.ShouldHaveSingleItem().Id.ShouldBe("MINAPI017");
 	}
 
 	[Fact]
@@ -276,11 +273,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -306,11 +303,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -335,11 +332,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -406,11 +403,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("GetUserByIdEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("GetUserByIdEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -440,11 +437,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -467,11 +464,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -494,11 +491,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldNotBeNull();
@@ -525,11 +522,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -551,11 +548,11 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
@@ -577,27 +574,16 @@ public class HttpVerbRouteHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = ParseTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 		List<DiagnosticInfo> diagnostics = [];
 
 		// Act
-		(HttpVerb verb, string pattern)? result = typeDeclaration.GetVerbAndPattern("TestEndpoint", diagnostics);
+		(HttpVerb verb, string pattern)? result = parser.GetVerbAndPattern("TestEndpoint", diagnostics);
 
 		// Assert
 		result.ShouldBeNull();
 		// No diagnostics should be reported since this is treated as if no valid Configure method exists
 		diagnostics.ShouldBeEmpty();
-	}
-
-	#endregion
-
-	#region Helper Methods
-
-	static TypeDeclarationSyntax ParseTypeDeclaration(string sourceCode)
-	{
-		SyntaxTree syntaxTree = CSharpSyntaxTree.ParseText(sourceCode);
-		CompilationUnitSyntax root = syntaxTree.GetCompilationUnitRoot();
-		return root.DescendantNodes().OfType<TypeDeclarationSyntax>().First();
 	}
 
 	#endregion

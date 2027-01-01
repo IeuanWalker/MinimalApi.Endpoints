@@ -1,7 +1,4 @@
 using IeuanWalker.MinimalApi.Endpoints.Generator.Helpers;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace IeuanWalker.MinimalApi.Endpoints.Generator.Tests.Helpers;
 
@@ -22,10 +19,10 @@ public class WithNameHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetWithName();
+		string? result = parser.WithName;
 
 		// Assert
 		result.ShouldBeNull();
@@ -45,10 +42,10 @@ public class WithNameHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetWithName();
+		string? result = parser.WithName;
 
 		// Assert
 		result.ShouldBeNull();
@@ -68,10 +65,10 @@ public class WithNameHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetWithName();
+		string? result = parser.WithName;
 
 		// Assert
 		result.ShouldBe("GetTest");
@@ -94,10 +91,10 @@ public class WithNameHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetWithName();
+		string? result = parser.WithName;
 
 		// Assert
 		result.ShouldBe("GetTestChained");
@@ -118,10 +115,10 @@ public class WithNameHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetWithName();
+		string? result = parser.WithName;
 
 		// Assert
 		result.ShouldBe("FirstName");
@@ -141,10 +138,10 @@ public class WithNameHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetWithName();
+		string? result = parser.WithName;
 
 		// Assert
 		result.ShouldBe("BeginningName");
@@ -164,10 +161,10 @@ public class WithNameHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetWithName();
+		string? result = parser.WithName;
 
 		// Assert
 		result.ShouldBeNull();
@@ -187,10 +184,10 @@ public class WithNameHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetWithName();
+		string? result = parser.WithName;
 
 		// Assert
 		result.ShouldBeNull();
@@ -210,10 +207,10 @@ public class WithNameHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetWithName();
+		string? result = parser.WithName;
 
 		// Assert
 		result.ShouldBe("");
@@ -234,10 +231,10 @@ public class WithNameHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetWithName();
+		string? result = parser.WithName;
 
 		// Assert
 		result.ShouldBeNull();
@@ -257,10 +254,10 @@ public class WithNameHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetWithName();
+		string? result = parser.WithName;
 
 		// Assert
 		result.ShouldBeNull();
@@ -285,10 +282,10 @@ public class WithNameHelpersTests
 			}
 			""";
 
-		TypeDeclarationSyntax typeDeclaration = GetTypeDeclaration(sourceCode);
+		EndpointConfigurationParser parser = TestHelper.ParseConfiguration(sourceCode);
 
 		// Act
-		string? result = typeDeclaration.GetWithName();
+		string? result = parser.WithName;
 
 		// Assert
 		result.ShouldBe("CreateUser");
@@ -407,17 +404,6 @@ public class WithNameHelpersTests
 	public void GenerateWithName_AppendsFirstEightSha256BytesAsLowercaseHex()
 	{
 		WithNameHelpers.GenerateWithName("get_Users", "abc").ShouldBe("get_Users_ba7816bf8f01cfea");
-	}
-
-	#endregion
-
-	#region Helper Methods
-
-	static TypeDeclarationSyntax GetTypeDeclaration(string sourceCode)
-	{
-		SyntaxTree syntaxTree = CSharpSyntaxTree.ParseText(sourceCode);
-		CompilationUnitSyntax root = syntaxTree.GetCompilationUnitRoot();
-		return root.DescendantNodes().OfType<TypeDeclarationSyntax>().First();
 	}
 
 	#endregion

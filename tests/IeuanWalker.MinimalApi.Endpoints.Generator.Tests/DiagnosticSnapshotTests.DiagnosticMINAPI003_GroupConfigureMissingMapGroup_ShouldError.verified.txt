@@ -12,6 +12,19 @@
         DefaultSeverity: Error,
         IsEnabledByDefault: true
       }
+    },
+    {
+      Location: : (6,1)-(18,2),
+      Message: Group 'TestNamespace.UserEndpointGroup' used by 'TestNamespace.GrouplessEndpoint' is unavailable. Make the group public and build its project with the endpoint generator.,
+      Severity: Error,
+      Descriptor: {
+        Id: MINAPI011,
+        Title: Missing endpoint group metadata,
+        MessageFormat: Group '{0}' used by '{1}' is unavailable. Make the group public and build its project with the endpoint generator.,
+        Category: Map group,
+        DefaultSeverity: Error,
+        IsEnabledByDefault: true
+      }
     }
   ]
 }

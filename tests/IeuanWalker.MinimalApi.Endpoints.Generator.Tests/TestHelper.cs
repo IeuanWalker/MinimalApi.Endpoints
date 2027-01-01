@@ -1,13 +1,25 @@
 using System.Collections.Immutable;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using IeuanWalker.MinimalApi.Endpoints.Generator.Helpers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace IeuanWalker.MinimalApi.Endpoints.Generator.Tests;
 
 public static class TestHelper
 {
+	static readonly MetadataReference core = MetadataReference.CreateFromFile(typeof(object).Assembly.Location);
+
+	internal static EndpointConfigurationParser ParseConfiguration(string source)
+	{
+		SyntaxTree tree = CSharpSyntaxTree.ParseText("using System;\n" + source);
+		CSharpCompilation compilation = CSharpCompilation.Create("Test", [tree], [core]);
+		TypeDeclarationSyntax declaration = tree.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>().First();
+		return new EndpointConfigurationParser(declaration, compilation.GetSemanticModel(tree));
+	}
+
 	public static Task Verify(string source, [CallerFilePath] string sourceFile = "")
 	{
 		GeneratorDriver driver = RunGenerator(CSharpSyntaxTree.ParseText(source));
