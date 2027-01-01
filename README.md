@@ -41,7 +41,9 @@ app.MapGet("/ping", static (
 
 **Breaking change:** directly constructed endpoints are no longer registered as scoped services. Move shared request state and test replacements into injected services. Registering a custom endpoint factory or resolving the endpoint separately will no longer affect the mapped handler. Filters inspecting handler arguments now see the constructor dependencies in place of the endpoint instance.
 
-Disposable endpoints and constructors with optional parameters retain scoped activation so DI handles cleanup and defaults. String, integer (`int`), Boolean and character keys on `[FromKeyedServices]` are forwarded directly. Other keys use scoped activation.
+Because directly constructed endpoints have no service registration, `ValidateOnBuild` no longer checks their constructors at startup, even in Development. A missing service can fail on the first request. Exercise affected routes in integration tests with your production service registrations before deploying.
+
+Disposable endpoints and constructors with optional parameters, default values, nullable value types or alias-only dependencies retain scoped activation so DI handles disposal and resolution. String, integer (`int`), Boolean and character keys on `[FromKeyedServices]` are forwarded directly. Other keys and derived keyed-service attributes use scoped activation.
 
 | Diagnostic | How to resolve it |
 | --- | --- |
@@ -54,73 +56,7 @@ Disposable endpoints and constructors with optional parameters retain scoped act
 
 The source generator and standard Minimal APIs traded places across launches in 17 of 20 HTTP comparisons. The measurements show no consistent speed advantage. Median managed allocations differed by at most 56 bytes per request on .NET 10 and 8 bytes on .NET 11.
 
-The four measurements are median time or managed bytes per request, including HttpClient and TestServer. The first two percentages compare each PR implementation with its own master median. The last compares Standard on the PR with the source generator on the PR. A positive value means the first implementation named took longer or allocated more. The [paired timing ranges](benchmarks/Comparison/Results.md) show how results varied between launches.
-
-### .NET 10
-
-#### Time (µs/request)
-
-| Scenario | Source generator (master) | Standard Minimal (master) | Source generator (PR) | Standard Minimal (PR) | Source generator PR vs master | Standard PR vs master | Standard PR vs Source generator PR |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| GET plain text, no DI | 7.672 | 6.836 | 7.068 | 7.048 | -7.9% | +3.1% | -0.3% |
-| GET 1 scoped service | 7.999 | 7.971 | 7.949 | 8.146 | -0.6% | +2.2% | +2.5% |
-| GET 3 mixed services | 7.966 | 7.825 | 8.134 | 8.022 | +2.1% | +2.5% | -1.4% |
-| GET 5 mixed services | 7.881 | 8.123 | 8.123 | 8.015 | +3.1% | -1.3% | -1.3% |
-| GET keyed singleton | 7.657 | 7.654 | 7.885 | 7.900 | +3.0% | +3.2% | +0.2% |
-| GET route + query | 9.163 | 8.183 | 8.554 | 8.605 | -6.6% | +5.2% | +0.6% |
-| POST JSON + scoped service | 15.881 | 15.864 | 15.806 | 15.959 | -0.5% | +0.6% | +1.0% |
-| GET async + scoped service | 8.744 | 8.661 | 8.776 | 8.751 | +0.4% | +1.0% | -0.3% |
-| POST validation, valid | 17.599 | 17.689 | 17.690 | 18.083 | +0.5% | +2.2% | +2.2% |
-| POST validation, rejected | 22.600 | 22.335 | 24.385 | 25.647 | +7.9% | +14.8% | +5.2% |
-
-#### Managed allocations (bytes/request)
-
-| Scenario | Source generator (master) | Standard Minimal (master) | Source generator (PR) | Standard Minimal (PR) | Source generator PR vs master | Standard PR vs master | Standard PR vs Source generator PR |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| GET plain text, no DI | 8,592 | 8,096 | 8,096 | 8,096 | -5.8% | 0.0% | 0.0% |
-| GET 1 scoped service | 8,776 | 8,752 | 8,752 | 8,752 | -0.3% | 0.0% | 0.0% |
-| GET 3 mixed services | 8,808 | 8,768 | 8,768 | 8,768 | -0.5% | 0.0% | 0.0% |
-| GET 5 mixed services | 8,832 | 8,776 | 8,832 | 8,776 | 0.0% | 0.0% | -0.6% |
-| GET keyed singleton | 8,744 | 8,536 | 8,536 | 8,536 | -2.4% | 0.0% | 0.0% |
-| GET route + query | 10,064 | 8,872 | 8,872 | 8,872 | -11.8% | 0.0% | 0.0% |
-| POST JSON + scoped service | 11,562 | 11,538 | 11,539 | 11,539 | -0.2% | 0.0% | 0.0% |
-| GET async + scoped service | 9,065 | 9,041 | 9,041 | 9,041 | -0.3% | 0.0% | 0.0% |
-| POST validation, valid | 12,257 | 12,041 | 12,044 | 12,044 | -1.7% | 0.0% | 0.0% |
-| POST validation, rejected | 14,571 | 14,356 | 14,357 | 14,357 | -1.5% | 0.0% | 0.0% |
-
-### .NET 11
-
-#### Time (µs/request)
-
-| Scenario | Source generator (master) | Standard Minimal (master) | Source generator (PR) | Standard Minimal (PR) | Source generator PR vs master | Standard PR vs master | Standard PR vs Source generator PR |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| GET plain text, no DI | 8.746 | 7.688 | 8.361 | 8.174 | -4.4% | +6.3% | -2.2% |
-| GET 1 scoped service | 8.738 | 8.964 | 9.470 | 9.722 | +8.4% | +8.5% | +2.7% |
-| GET 3 mixed services | 9.409 | 9.243 | 9.376 | 9.477 | -0.4% | +2.5% | +1.1% |
-| GET 5 mixed services | 8.912 | 9.015 | 9.514 | 9.606 | +6.8% | +6.6% | +1.0% |
-| GET keyed singleton | 9.007 | 8.881 | 9.419 | 9.224 | +4.6% | +3.9% | -2.1% |
-| GET route + query | 10.982 | 9.484 | 9.758 | 9.905 | -11.1% | +4.4% | +1.5% |
-| POST JSON + scoped service | 19.771 | 19.512 | 19.967 | 20.176 | +1.0% | +3.4% | +1.0% |
-| GET async + scoped service | 9.736 | 9.568 | 9.995 | 9.968 | +2.7% | +4.2% | -0.3% |
-| POST validation, valid | 22.434 | 22.588 | 22.194 | 21.798 | -1.1% | -3.5% | -1.8% |
-| POST validation, rejected | 27.061 | 27.093 | 27.832 | 27.328 | +2.8% | +0.9% | -1.8% |
-
-#### Managed allocations (bytes/request)
-
-| Scenario | Source generator (master) | Standard Minimal (master) | Source generator (PR) | Standard Minimal (PR) | Source generator PR vs master | Standard PR vs master | Standard PR vs Source generator PR |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| GET plain text, no DI | 9,975 | 9,479 | 9,480 | 9,480 | -5.0% | 0.0% | 0.0% |
-| GET 1 scoped service | 10,162 | 10,136 | 10,143 | 10,142 | -0.2% | +0.1% | 0.0% |
-| GET 3 mixed services | 10,201 | 10,163 | 10,160 | 10,162 | -0.4% | 0.0% | 0.0% |
-| GET 5 mixed services | 10,220 | 10,165 | 10,170 | 10,172 | -0.5% | +0.1% | 0.0% |
-| GET keyed singleton | 10,128 | 9,922 | 9,925 | 9,923 | -2.0% | 0.0% | 0.0% |
-| GET route + query | 11,492 | 10,280 | 10,286 | 10,288 | -10.5% | +0.1% | 0.0% |
-| POST JSON + scoped service | 13,136 | 13,113 | 13,152 | 13,150 | +0.1% | +0.3% | 0.0% |
-| GET async + scoped service | 10,564 | 10,542 | 10,541 | 10,541 | -0.2% | 0.0% | 0.0% |
-| POST validation, valid | 13,982 | 13,727 | 13,810 | 13,802 | -1.2% | +0.5% | -0.1% |
-| POST validation, rejected | 16,477 | 16,241 | 16,318 | 16,326 | -1.0% | +0.5% | 0.0% |
-
-See the [full master and PR comparison](benchmarks/Comparison/Results.md) for the scoped activation and request delegate checks, launch ranges and measurement limits. [Reproduce the benchmarks](benchmarks/README.md#paired-http-comparison).
+See the [detailed measurements and limitations](https://github.com/IeuanWalker/MinimalApi.Endpoints/blob/master/benchmarks/Comparison/Results.md) and [instructions for reproducing the comparison](https://github.com/IeuanWalker/MinimalApi.Endpoints/blob/master/benchmarks/README.md#paired-http-comparison).
 
 ## Full access to configure your endpoints
 You have complete access to the `RouteHandlerBuilder`, so you can configure endpoints exactly like standard Minimal APIs:

@@ -10,6 +10,31 @@ public class TypeInfoSequenceComparerTests
 	static readonly TypeInfoSequenceComparer comparer = TypeInfoSequenceComparer.Instance;
 
 	[Fact]
+	public void DependencyChangesInvalidateDiscoveryAndEmission()
+	{
+		static ImmutableArray<TypeInfo> WithDependencies(ImmutableArray<string> dependencies)
+		{
+			ImmutableArray<TypeInfo> items = Metadata();
+			((EndpointInfo)items[0]).Dependencies = dependencies;
+			return items;
+		}
+
+		const string blue = "[FromKeyedServices(\"blue\")] Service";
+		const string red = "[FromKeyedServices(\"red\")] Service";
+		foreach (TypeInfoSequenceComparer comparison in new[] { comparer, TypeInfoSequenceComparer.ForEmission })
+		{
+			ImmutableArray<TypeInfo> original = WithDependencies([blue, "Other"]);
+			ImmutableArray<TypeInfo> copy = WithDependencies([blue, "Other"]);
+			comparison.Equals(original, copy).ShouldBeTrue();
+			comparison.GetHashCode(original).ShouldBe(comparison.GetHashCode(copy));
+			comparison.Equals(original, WithDependencies(["Other", blue])).ShouldBeFalse();
+			comparison.Equals(original, WithDependencies([blue, "Different"])).ShouldBeFalse();
+			comparison.Equals(original, WithDependencies([red, "Other"])).ShouldBeFalse();
+			comparison.Equals(WithDependencies([]), WithDependencies(default)).ShouldBeFalse();
+		}
+	}
+
+	[Fact]
 	public void IndependentlyAllocatedMetadataAndDiagnosticsCompareByValue()
 	{
 		ImmutableArray<TypeInfo> first = Metadata();

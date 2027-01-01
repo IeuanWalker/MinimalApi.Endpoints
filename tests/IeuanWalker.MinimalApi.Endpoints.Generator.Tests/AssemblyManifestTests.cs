@@ -858,20 +858,25 @@ public class AssemblyManifestTests
 			mapping!.ShouldContain($"new global::Bookings.Example({arguments}).Handle(ct)");
 			mapping!.ShouldNotContain("AddScoped<global::Bookings.Example>");
 			if (parameters.Contains("FromKeyedServices", StringComparison.Ordinal))
+			{
 				mapping!.ShouldContain("FromKeyedServices(\"blue\")] global::Bookings.Service dependency0");
+			}
 			else if (arguments.Length > 0)
+			{
 				mapping!.ShouldContain("[FromServices] global::Bookings.Service dependency0");
+			}
 		}
 	}
 
 	[Theory]
 	[InlineData("", "public Example() {} public Example(Service s) {}", "MINAPI018")]
 	[InlineData("", "private Example() {}", "MINAPI019")]
+	[InlineData("(ref int x, int y = 0)", "", "MINAPI020")]
 	[InlineData("(ref int x)", "", "MINAPI020")]
 	[InlineData("", "public required Service Value { get; init; }", "MINAPI020")]
 	public void InvalidActivationReportsDiagnostic(string parameters, string members, string id)
 	{
-		var host = Generate("Host", ActivationSource(parameters, members));
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", ActivationSource(parameters, members));
 		host.Driver.GetRunResult().Diagnostics.ShouldContain(d => d.Id == id && d.Severity == DiagnosticSeverity.Error);
 		host.Extensions!.ShouldNotContain("new global::Bookings.Example(");
 	}
@@ -879,8 +884,8 @@ public class AssemblyManifestTests
 	[Fact]
 	public void HostRejectsShadowedDependency()
 	{
-		var library = CompileLibrary("Feature", ActivationSource("(Service s)", ""));
-		var host = Generate("Host", includeBookings + "namespace Bookings { public class Service {} }", library);
+		PortableExecutableReference library = CompileLibrary("Feature", ActivationSource("(Service s)", ""));
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", includeBookings + "namespace Bookings { public class Service {} }", library);
 		host.Driver.GetRunResult().Diagnostics.ShouldContain(d => d.Id == "MINAPI014");
 	}
 
@@ -891,7 +896,7 @@ public class AssemblyManifestTests
 	[InlineData("", "", "([Microsoft.Extensions.DependencyInjection.FromKeyedServices(typeof(Service))] Service service)")]
 	public void ContainerOwnsLifetimeOrOptionalDefaults(string extra, string members, string parameters)
 	{
-		var host = Generate("Host", ActivationSource(parameters, members, extra));
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", ActivationSource(parameters, members, extra));
 		host.Extensions!.ShouldContain("AddScoped<global::Bookings.Example>()");
 		host.Extensions!.ShouldContain("[FromServices] global::Bookings.Example endpoint");
 	}
@@ -908,6 +913,82 @@ public class AssemblyManifestTests
 		}
 		""";
 
+	[Theory]
+	[InlineData("int? count")]
+	[InlineData("[System.Runtime.InteropServices.DefaultParameterValue(7)] int count")]
+	[InlineData("[Blue] Service service")]
+	[InlineData("[Microsoft.Extensions.DependencyInjection.FromKeyedServices(typeof(Service))] Service service", "public required Service Value { get; init; }")]
+	public void ScopedActivationSurvivesManifestImport(string parameter, string members = "")
+	{
+		string source = ActivationSource($"({parameter})", members) + "\npublic class BlueAttribute() : Microsoft.Extensions.DependencyInjection.FromKeyedServicesAttribute(\"blue\") {}";
+		Generate("Host", source).Extensions!.ShouldContain("AddScoped<global::Bookings.Example>()");
+		Generate("Host", includeBookings, CompileLibrary("Feature", source)).Extensions!.ShouldContain("AddScoped<global::Bookings.Example>()");
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void ScopedKeyDoesNotRequireDirectReferences(bool keyFirst)
+	{
+		const string key = "[Microsoft.Extensions.DependencyInjection.FromKeyedServices(typeof(Service))] Service keyed";
+		string parameters = keyFirst ? $"({key}, Other.Service other)" : $"(Other.Service other, {key})";
+		PortableExecutableReference dependency = CompileLibrary("Dependency", "namespace Other; public class Service {}");
+		PortableExecutableReference library = CompileLibrary("Feature", ActivationSource(parameters, ""), dependency);
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", includeBookings, library);
+		host.Driver.GetRunResult().Diagnostics.ShouldNotContain(d => d.Id == "MINAPI021");
+		host.Extensions!.ShouldContain("AddScoped<global::Bookings.Example>()");
+	}
+
+	[Theory]
+	[InlineData("external::Other.Service")]
+	[InlineData("System.Collections.Generic.List<external::Other.Service[]>")]
+	public void AliasOnlyDependenciesUseScopedActivation(string service)
+	{
+		PortableExecutableReference reference = CompileLibrary("Dependency", "namespace Other; public class Service {}").WithAliases(["external"]);
+		string source = ActivationSource($"({service} value)", "").Replace("namespace Bookings;", "namespace Bookings; extern alias external;", StringComparison.Ordinal);
+		Generate("Host", source, reference).Extensions!.ShouldContain("AddScoped<global::Bookings.Example>()");
+		PortableExecutableReference other = CompileLibrary("Other", "namespace Other; public class Service {}");
+		Generate("Host", source, reference, other).Extensions!.ShouldContain("AddScoped<global::Bookings.Example>()");
+	}
+
+	[Fact]
+	public async Task MissingRequiredServiceFailsBeforeHandlerRuns()
+	{
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", """
+			using Microsoft.Extensions.DependencyInjection;
+			namespace Host;
+			public class Missing {}
+			public class Example(Missing dependency) : IEndpoint
+			{
+				public static void Configure(RouteHandlerBuilder builder) => builder.Get("/test");
+				public Task Handle(CancellationToken ct) => Task.CompletedTask;
+			}
+			public static class Probe
+			{
+				public static async Task Run()
+				{
+					WebApplicationBuilder builder = WebApplication.CreateBuilder();
+					builder.AddEndpoints();
+					await using WebApplication app = builder.Build();
+					app.MapEndpoints();
+					DefaultHttpContext context = new() { RequestServices = app.Services };
+					foreach (EndpointDataSource source in ((IEndpointRouteBuilder)app).DataSources)
+					{
+						foreach (Microsoft.AspNetCore.Http.Endpoint route in source.Endpoints)
+						{
+							await route.RequestDelegate!(context);
+						}
+					}
+				}
+			}
+			""");
+		using MemoryStream stream = new();
+		host.Output.Emit(stream, cancellationToken: TestContext.Current.CancellationToken).Success.ShouldBeTrue();
+		Type probe = System.Reflection.Assembly.Load(stream.ToArray()).GetType("Host.Probe")!;
+		InvalidOperationException error = await Should.ThrowAsync<InvalidOperationException>((Task)probe.GetMethod("Run")!.Invoke(null, null)!);
+		error.Message.ShouldContain("Host.Missing");
+	}
+
 	[Fact]
 	public async Task ConstructorEditInvalidatesImportedRegistration()
 	{
@@ -921,16 +1002,16 @@ public class AssemblyManifestTests
 	[Fact]
 	public void MissingTransitiveDependencyReportsAnError()
 	{
-		var dependency = CompileLibrary("Dependency", "namespace Other; public class Service {}");
-		var library = CompileLibrary("Feature", ActivationSource("(Other.Service service)", ""), dependency);
-		var host = Generate("Host", includeBookings, library);
+		PortableExecutableReference dependency = CompileLibrary("Dependency", "namespace Other; public class Service {}");
+		PortableExecutableReference library = CompileLibrary("Feature", ActivationSource("(Other.Service service)", ""), dependency);
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", includeBookings, library);
 		host.Driver.GetRunResult().Diagnostics.ShouldContain(d => d.Id == "MINAPI021");
 	}
 
 	[Fact]
 	public async Task MappedHandlerUsesRequestScopeKeyAndContainerDisposal()
 	{
-		var host = Generate("Host", """
+		(Compilation Output, GeneratorDriver Driver, string? Extensions) host = Generate("Host", """
 			using Microsoft.Extensions.DependencyInjection;
 			namespace Host;
 			public class Service : System.IDisposable
@@ -945,7 +1026,9 @@ public class AssemblyManifestTests
 				public Task Handle(CancellationToken ct)
 				{
 					if (scoped != Probe.Expected || keyed != Probe.Blue || single != Probe.Shared || first == second)
+					{
 						throw new System.Exception("Wrong dependency lifetime or key");
+					}
 					Probe.Called = true;
 					return Task.CompletedTask;
 				}
@@ -960,29 +1043,42 @@ public class AssemblyManifestTests
 				public static bool Called;
 				public static async Task Run()
 				{
-					var builder = WebApplication.CreateBuilder();
+					WebApplicationBuilder builder = WebApplication.CreateBuilder();
 					builder.Services.AddScoped<Service>().AddKeyedSingleton<Service>("blue", Blue)
 						.AddTransient<Transient>().AddSingleton(Shared);
 					builder.AddEndpoints();
-					await using var app = builder.Build();
+					await using WebApplication app = builder.Build();
 					app.MapEndpoints();
-					await using (var scope = app.Services.CreateAsyncScope())
+					await using (AsyncServiceScope scope = app.Services.CreateAsyncScope())
 					{
 						Expected = scope.ServiceProvider.GetRequiredService<Service>();
-						if (scope.ServiceProvider.GetService<Example>() != null) throw new System.Exception("Registered endpoint");
-						var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
-						foreach (var source in ((IEndpointRouteBuilder)app).DataSources)
-							foreach (var route in source.Endpoints)
+						if (scope.ServiceProvider.GetService<Example>() != null)
+						{
+							throw new System.Exception("Registered endpoint");
+						}
+						DefaultHttpContext context = new() { RequestServices = scope.ServiceProvider };
+						foreach (EndpointDataSource source in ((IEndpointRouteBuilder)app).DataSources)
+						{
+							foreach (Microsoft.AspNetCore.Http.Endpoint route in source.Endpoints)
+							{
 								await route.RequestDelegate!(context);
-						if (!Called || Expected.Disposed) throw new System.Exception("Incorrect activation");
+							}
+						}
+						if (!Called || Expected.Disposed)
+						{
+							throw new System.Exception("Incorrect activation");
+						}
 					}
-					if (!Expected.Disposed) throw new System.Exception("Scope was not disposed");
+					if (!Expected.Disposed)
+					{
+						throw new System.Exception("Scope was not disposed");
+					}
 				}
 			}
 			""");
 		using MemoryStream stream = new();
 		host.Output.Emit(stream, cancellationToken: TestContext.Current.CancellationToken).Success.ShouldBeTrue();
-		var probe = System.Reflection.Assembly.Load(stream.ToArray()).GetType("Host.Probe")!;
+		Type probe = System.Reflection.Assembly.Load(stream.ToArray()).GetType("Host.Probe")!;
 		await (Task)probe.GetMethod("Run")!.Invoke(null, null)!;
 	}
 

@@ -31,10 +31,18 @@ static class EndpointGeneratorHelpers
 		else
 		{
 			string[] arguments = new string[endpoint.Dependencies.Length];
+			if (arguments.Length > 0)
+			{
+				builder.AppendLine("#nullable enable annotations");
+			}
 			for (int i = 0; i < arguments.Length; i++)
 			{
 				arguments[i] = $"dependency{i}";
 				builder.AppendLine($"{endpoint.Dependencies[i]} {arguments[i]},");
+			}
+			if (arguments.Length > 0)
+			{
+				builder.AppendLine("#nullable disable annotations");
 			}
 			instance = $"new global::{endpoint.TypeName}({string.Join(", ", arguments)})";
 		}

@@ -40,10 +40,27 @@ public partial class EndpointGenerator
 			return Error(multipleConstructors);
 
 		IMethodSymbol constructor = constructors[0];
-		// The container owns disposal and supplies optional defaults when a service is absent.
-		if (type.AllInterfaces.Any(i => i.SpecialType == SpecialType.System_IDisposable ||
-			i.ToDisplayString() == "System.IAsyncDisposable") || constructor.Parameters.Any(p => p.IsOptional))
+		bool scoped = type.AllInterfaces.Any(i => i.SpecialType == SpecialType.System_IDisposable ||
+			i.ToDisplayString() == "System.IAsyncDisposable");
+
+		// Validate every parameter even if another one already requires container activation.
+		foreach (IParameterSymbol parameter in constructor.Parameters)
+		{
+			ITypeSymbol service = parameter.Type;
+			if (parameter.RefKind != RefKind.None || service.IsRefLikeType ||
+				service.TypeKind is TypeKind.Pointer or TypeKind.FunctionPointer or TypeKind.Dynamic)
+			{
+				return Error(unsupportedActivation, $"Pass service {parameter.Name} by value using a supported parameter type.");
+			}
+
+			scoped |= parameter.IsOptional || service.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
+				!CanBindDirectly(parameter) || !GloballyVisible(service);
+		}
+
+		if (scoped)
+		{
 			return endpoint;
+		}
 
 		if (!constructor.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute"))
 		{
@@ -58,28 +75,73 @@ public partial class EndpointGenerator
 		foreach (IParameterSymbol parameter in constructor.Parameters)
 		{
 			ITypeSymbol service = parameter.Type;
-			if (parameter.RefKind != RefKind.None || service.IsRefLikeType ||
-				service.TypeKind is TypeKind.Pointer or TypeKind.FunctionPointer or TypeKind.Dynamic)
-				return Error(unsupportedActivation, $"Pass service {parameter.Name} by value using a supported parameter type.");
 			if (service.TypeKind == TypeKind.Error || !compilation.IsSymbolAccessibleWithin(service, compilation.Assembly) ||
 				canReference?.Invoke(service) == false)
 				return Error(unavailableDependency, service.ToDisplayString());
 
-			string attribute = "FromServices";
-			foreach (AttributeData data in parameter.GetAttributes())
-			{
-				if (data.AttributeClass?.ToDisplayString() != "Microsoft.Extensions.DependencyInjection.FromKeyedServicesAttribute")
-					continue;
-
-				// Preserve the key's runtime type. Delegate unusual keys and inherited keys to DI.
-				if (data.ConstructorArguments.Length != 1 || data.ConstructorArguments[0] is not { Kind: TypedConstantKind.Primitive, Value: string or int or bool or char } key)
-					return endpoint;
-				attribute = $"global::Microsoft.Extensions.DependencyInjection.FromKeyedServices({key.ToCSharpString()})";
-			}
+			AttributeData? keyed = parameter.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == keyedAttribute);
+			string attribute = keyed is null ? "FromServices" :
+				$"global::Microsoft.Extensions.DependencyInjection.FromKeyedServices({keyed.ConstructorArguments[0].ToCSharpString()})";
 			dependencies.Add($"[{attribute}] {service.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}");
 		}
 
 		endpoint.Dependencies = dependencies.MoveToImmutable();
 		return endpoint;
+
+		bool GloballyVisible(ITypeSymbol? symbol)
+		{
+			if (symbol is IArrayTypeSymbol array)
+			{
+				return GloballyVisible(array.ElementType);
+			}
+			if (symbol is not INamedTypeSymbol named || named.TypeKind == TypeKind.Error)
+			{
+				return true;
+			}
+
+			// Imported conflicts are diagnosed by CanReference. Alias-only references
+			// must never bind to a different type with the same global name.
+			INamedTypeSymbol definition = named.OriginalDefinition;
+			if (!SymbolEqualityComparer.Default.Equals(compilation.GetTypeByMetadataName(GetMetadataName(definition)), definition))
+			{
+				MetadataReference? reference = compilation.GetMetadataReference(definition.ContainingAssembly);
+				if (canReference is null || reference is not null && !reference.Properties.Aliases.IsDefaultOrEmpty &&
+					!reference.Properties.Aliases.Contains("global"))
+				{
+					return false;
+				}
+			}
+			return GloballyVisible(named.ContainingType) && named.TypeArguments.All(GloballyVisible);
+		}
+	}
+
+	const string keyedAttribute = "Microsoft.Extensions.DependencyInjection.FromKeyedServicesAttribute";
+
+	static bool CanBindDirectly(IParameterSymbol parameter)
+	{
+		foreach (AttributeData data in parameter.GetAttributes())
+		{
+			if (data.AttributeClass?.ToDisplayString() is "System.Runtime.InteropServices.DefaultParameterValueAttribute"
+				or "System.Runtime.CompilerServices.DecimalConstantAttribute" or "System.Runtime.CompilerServices.DateTimeConstantAttribute")
+			{
+				return false;
+			}
+
+			for (INamedTypeSymbol? current = data.AttributeClass; current is not null; current = current.BaseType)
+			{
+				if (current.ToDisplayString() == keyedAttribute)
+				{
+					// A derived attribute can compute its own key. Only forward known literal keys.
+					if (!SymbolEqualityComparer.Default.Equals(current, data.AttributeClass) ||
+						data.ConstructorArguments.Length != 1 || data.ConstructorArguments[0] is not
+							{ Kind: TypedConstantKind.Primitive, Value: string or int or bool or char })
+					{
+						return false;
+					}
+					break;
+				}
+			}
+		}
+		return true;
 	}
 }
